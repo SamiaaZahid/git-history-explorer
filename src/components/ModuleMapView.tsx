@@ -1,0 +1,367 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  Background,
+  Controls,
+  Handle,
+  MarkerType,
+  Position,
+  ReactFlow,
+  type Edge,
+  type Node,
+  type NodeProps,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import type { Dependency, Module } from "@/lib/types";
+
+interface ModuleMapViewProps {
+  /** Modules discovered by static source analysis. */
+  modules: Module[];
+  /** Directed dependency edges between modules. */
+  dependencies: Dependency[];
+}
+
+interface ModuleNodeData extends Record<string, unknown> {
+  module: Module;
+  isSelected: boolean;
+  relationToSelected: "selected" | "dependsOn" | "usedBy" | "none";
+}
+
+function ModuleNode({ data }: NodeProps<Node<ModuleNodeData>>) {
+  const { module, isSelected, relationToSelected } = data;
+
+  const borderClass = isSelected
+    ? "bg-primary-container/90 border-electric-violet"
+    : relationToSelected === "dependsOn"
+    ? "bg-surface-container border-electric-violet/60"
+    : relationToSelected === "usedBy"
+    ? "bg-surface-container border-secondary/60"
+    : "bg-surface-container border-outline-variant hover:border-secondary";
+
+  return (
+    <div
+      className={`w-60 p-4 rounded-lg border text-left flex flex-col gap-1.5 transition-colors duration-state-change ${borderClass}`}
+    >
+      <Handle
+        type="target"
+        position={Position.Top}
+        className="!w-2 !h-2 !bg-secondary !border-background"
+      />
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className={`font-mono text-mono-md truncate ${
+            isSelected ? "text-on-primary-container" : "text-on-surface"
+          }`}
+        >
+          {module.name}
+        </span>
+        <span className="font-mono text-mono-sm text-secondary shrink-0 tabular-nums">
+          {module.fileCount} files
+        </span>
+      </div>
+      <p className="font-body text-body-sm text-on-surface-variant line-clamp-2">
+        {module.description}
+      </p>
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        className="!w-2 !h-2 !bg-electric-violet !border-background"
+      />
+    </div>
+  );
+}
+
+const nodeTypes = {
+  moduleNode: ModuleNode,
+};
+
+const LAYER_ORDER: Module["layer"][] = ["entry", "core", "infra"];
+
+/**
+ * Data-driven Module Dependency Map (/modules) powered by React Flow.
+ * Violet edges indicate "Depends on" (outgoing from selected module);
+ * Cyan edges indicate "Used by" (incoming to selected module).
+ */
+export function ModuleMapView({ modules, dependencies }: ModuleMapViewProps) {
+  const [selectedId, setSelectedId] = useState<string>(modules[0]?.id ?? "");
+
+  const moduleMap = useMemo(() => {
+    const map = new Map<string, Module>();
+    modules.forEach((m) => map.set(m.id, m));
+    return map;
+  }, [modules]);
+
+  const selectedModule = moduleMap.get(selectedId) ?? modules[0] ?? null;
+
+  const dependsOnIds = useMemo(() => {
+    if (!selectedModule) return new Set<string>();
+    return new Set(
+      dependencies
+        .filter((d) => d.sourceId === selectedModule.id)
+        .map((d) => d.targetId)
+    );
+  }, [dependencies, selectedModule]);
+
+  const usedByIds = useMemo(() => {
+    if (!selectedModule) return new Set<string>();
+    return new Set(
+      dependencies
+        .filter((d) => d.targetId === selectedModule.id)
+        .map((d) => d.sourceId)
+    );
+  }, [dependencies, selectedModule]);
+
+  const nodes = useMemo<Node<ModuleNodeData>[]>(() => {
+    const grouped = new Map<Module["layer"], Module[]>();
+    LAYER_ORDER.forEach((l) => grouped.set(l, []));
+    modules.forEach((m) => {
+      const list = grouped.get(m.layer) ?? [];
+      list.push(m);
+      grouped.set(m.layer, list);
+    });
+
+    const result: Node<ModuleNodeData>[] = [];
+    const colGap = 280;
+    const rowGap = 185;
+
+    LAYER_ORDER.forEach((layer, rowIdx) => {
+      const rowModules = grouped.get(layer) ?? [];
+      const rowWidth = (rowModules.length - 1) * colGap;
+      rowModules.forEach((mod, colIdx) => {
+        const isSelected = selectedModule?.id === mod.id;
+        const relationToSelected: ModuleNodeData["relationToSelected"] =
+          isSelected
+            ? "selected"
+            : dependsOnIds.has(mod.id)
+            ? "dependsOn"
+            : usedByIds.has(mod.id)
+            ? "usedBy"
+            : "none";
+
+        result.push({
+          id: mod.id,
+          type: "moduleNode",
+          position: {
+            x: colIdx * colGap - rowWidth / 2 + 320,
+            y: rowIdx * rowGap + 40,
+          },
+          data: {
+            module: mod,
+            isSelected,
+            relationToSelected,
+          },
+        });
+      });
+    });
+
+    return result;
+  }, [modules, selectedModule, dependsOnIds, usedByIds]);
+
+  const edges = useMemo<Edge[]>(() => {
+    return dependencies.map((dep) => {
+      const isDependsOn = selectedModule?.id === dep.sourceId;
+      const isUsedBy = selectedModule?.id === dep.targetId;
+      const stroke = isDependsOn
+        ? "#8B5CF6"
+        : isUsedBy
+        ? "#22D3EE"
+        : "#3B3B54";
+
+      return {
+        id: dep.id,
+        source: dep.sourceId,
+        target: dep.targetId,
+        type: "smoothstep",
+        label: isDependsOn || isUsedBy ? `${dep.importCount} imports` : undefined,
+        labelStyle: {
+          fill: "#A1A1B5",
+          fontSize: 11,
+          fontFamily: "var(--font-jetbrains-mono)",
+        },
+        labelBgStyle: {
+          fill: "#12121C",
+          fillOpacity: 0.9,
+        },
+        style: {
+          stroke,
+          strokeWidth: isDependsOn || isUsedBy ? 2.25 : 1.25,
+          opacity: isDependsOn || isUsedBy ? 1 : 0.45,
+        },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color: stroke,
+        },
+      };
+    });
+  }, [dependencies, selectedModule]);
+
+  const dependsOnModules = useMemo(
+    () =>
+      Array.from(dependsOnIds)
+        .map((id) => moduleMap.get(id))
+        .filter((m): m is Module => Boolean(m)),
+    [dependsOnIds, moduleMap]
+  );
+
+  const usedByModules = useMemo(
+    () =>
+      Array.from(usedByIds)
+        .map((id) => moduleMap.get(id))
+        .filter((m): m is Module => Boolean(m)),
+    [usedByIds, moduleMap]
+  );
+
+  return (
+    <div className="flex-1 flex flex-col lg:flex-row min-w-0 min-h-screen">
+      {/* Centre: Data-Driven React Flow Module Graph */}
+      <main className="flex-1 flex flex-col min-w-0">
+        <header className="px-gutter-lg py-gutter-md border-b border-outline-variant bg-surface/80 backdrop-blur-md flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <h1 className="font-headline text-headline-md text-on-surface">
+              Module Map
+            </h1>
+            <span className="font-mono text-mono-sm text-secondary tabular-nums">
+              {modules.length} modules • {dependencies.length} dependency edges
+            </span>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="inline-flex items-center gap-1.5 font-mono text-mono-sm text-on-surface-variant">
+              <span className="w-3 h-0.5 bg-electric-violet" />
+              Depends on
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-mono text-mono-sm text-on-surface-variant">
+              <span className="w-3 h-0.5 bg-secondary" />
+              Used by
+            </span>
+          </div>
+        </header>
+
+        <div className="flex-1 min-h-[540px] bg-surface-container-lowest/60">
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            onNodeClick={(_, node) => setSelectedId(node.id)}
+            fitView
+            fitViewOptions={{ padding: 0.2 }}
+            proOptions={{ hideAttribution: true }}
+          >
+            <Background color="#262638" gap={24} size={1} />
+            <Controls
+              showInteractive={false}
+              className="!bg-surface-container !border-outline-variant [&>button]:!bg-surface-container [&>button]:!border-outline-variant [&>button]:!text-on-surface"
+            />
+          </ReactFlow>
+        </div>
+      </main>
+
+      {/* Right: Selected Module Inspector */}
+      <aside className="w-full lg:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-outline-variant bg-surface-container-low/90 backdrop-blur-md p-6 flex flex-col gap-6">
+        {selectedModule ? (
+          <>
+            <div className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-secondary">
+                Selected module
+              </span>
+              <h2 className="font-mono text-headline-md text-on-surface">
+                {selectedModule.name}
+              </h2>
+              <p className="font-body text-body-sm text-on-surface-variant">
+                {selectedModule.description}
+              </p>
+            </div>
+
+            {/* Depends On (Violet) */}
+            <section className="flex flex-col gap-2.5">
+              <h3 className="font-label text-label-sm text-on-surface-variant">
+                Depends on ({dependsOnModules.length})
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {dependsOnModules.length === 0 ? (
+                  <span className="font-body text-body-sm text-outline">
+                    No outgoing module dependencies.
+                  </span>
+                ) : (
+                  dependsOnModules.map((mod) => (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      onClick={() => setSelectedId(mod.id)}
+                      className="px-2.5 py-1 rounded-sm bg-primary-container/80 border border-electric-violet/40 hover:border-electric-violet font-mono text-mono-sm text-on-primary-container transition-colors duration-state-change"
+                    >
+                      {mod.name}
+                    </button>
+                  ))
+                )}
+              </div>
+            </section>
+
+            {/* Used By (Cyan) */}
+            <section className="flex flex-col gap-2.5">
+              <h3 className="font-label text-label-sm text-on-surface-variant">
+                Used by ({usedByModules.length})
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {usedByModules.length === 0 ? (
+                  <span className="font-body text-body-sm text-outline">
+                    No incoming consumers.
+                  </span>
+                ) : (
+                  usedByModules.map((mod) => (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      onClick={() => setSelectedId(mod.id)}
+                      className="px-2.5 py-1 rounded-sm bg-secondary-container/80 border border-secondary/40 hover:border-secondary font-mono text-mono-sm text-on-secondary-container transition-colors duration-state-change"
+                    >
+                      {mod.name}
+                    </button>
+                  ))
+                )}
+              </div>
+            </section>
+
+            {/* Module Metrics */}
+            <section className="flex flex-col gap-2.5">
+              <h3 className="font-label text-label-sm text-on-surface-variant">
+                Module metrics
+              </h3>
+              <div className="flex flex-col gap-2">
+                <div className="px-3 py-2 rounded-md bg-surface-container border border-outline-variant flex items-center justify-between">
+                  <span className="font-mono text-mono-sm text-on-surface-variant">
+                    Entry path
+                  </span>
+                  <span className="font-mono text-mono-sm text-on-surface truncate max-w-[190px]">
+                    {selectedModule.path}
+                  </span>
+                </div>
+                <div className="px-3 py-2 rounded-md bg-surface-container border border-outline-variant flex items-center justify-between">
+                  <span className="font-mono text-mono-sm text-on-surface-variant">
+                    Files / LOC
+                  </span>
+                  <span className="font-mono text-mono-sm text-on-surface tabular-nums">
+                    {selectedModule.fileCount} files •{" "}
+                    {selectedModule.linesOfCode.toLocaleString()} loc
+                  </span>
+                </div>
+                <div className="px-3 py-2 rounded-md bg-surface-container border border-outline-variant flex items-center justify-between">
+                  <span className="font-mono text-mono-sm text-on-surface-variant">
+                    Commit touches
+                  </span>
+                  <span className="font-mono text-mono-sm text-secondary tabular-nums">
+                    {selectedModule.commitCount} commits
+                  </span>
+                </div>
+              </div>
+            </section>
+          </>
+        ) : (
+          <div className="flex-1 flex items-center justify-center font-body text-body-sm text-on-surface-variant">
+            No modules available.
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}
