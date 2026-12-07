@@ -116,6 +116,14 @@ export interface Dependency {
   targetId: string;
   /** Number of import references between source and target. */
   importCount: number;
+  /** Optional source module name/identifier alias. */
+  from?: string;
+  /** Optional target module name/identifier alias. */
+  to?: string;
+  /** Optional import reference count alias. */
+  count?: number;
+  /** Optional example source/target file paths for this dependency edge. */
+  exampleFiles?: string[];
   /** Optional sample imported symbols. */
   symbols?: string[];
 }
