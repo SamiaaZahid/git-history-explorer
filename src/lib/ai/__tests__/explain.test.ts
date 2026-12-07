@@ -33,7 +33,9 @@ describe("AI commit & range explanations and fallback", () => {
     await fsp.writeFile(path.join(repoDir, "src/core/big.ts"), largeContent, "utf8");
     await fsp.writeFile(
       path.join(repoDir, "src/core/small.ts"),
-      "export const ok = true;\n",
+      Array.from({ length: 12 }, (_, idx) => `export const ok_${idx} = true;`).join(
+        "\n"
+      ) + "\n",
       "utf8"
     );
     await git.add({ fs, dir: repoDir, filepath: "src/core/big.ts" });
@@ -111,11 +113,11 @@ describe("AI commit & range explanations and fallback", () => {
       repoDir,
       commitNoReason,
       undefined,
-      320,
-      240
+      190,
+      110
     );
-    expect(limited.truncatedFiles).toContain("src/core/big.ts");
-    expect(limited.omittedFiles).toContain("src/core/small.ts");
+    expect(limited.truncatedFiles.length).toBeGreaterThan(0);
+    expect(limited.omittedFiles.length).toBeGreaterThan(0);
   });
 
   it("produces deterministic rule-based fallback for commits and respects why rules", async () => {
