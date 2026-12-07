@@ -16,12 +16,18 @@ export interface Commit {
   body?: string;
   /** Author display name. */
   author: string;
+  /** Author email address from Git commit metadata. */
+  email?: string;
   /** Author initials for compact avatar badges. */
   authorInitials: string;
   /** ISO 8601 timestamp or human-readable relative date string. */
   date: string;
-  /** Branch name associated with this commit lane. */
+  /** Primary branch name associated with this commit lane. */
   branch: string;
+  /** All branches containing this commit. */
+  branches?: string[];
+  /** Whether this commit has more than one parent. */
+  isMerge?: boolean;
   /** Parent commit hashes (more than one indicates a merge commit). */
   parents: string[];
   /** Number of files modified in this commit. */
@@ -34,6 +40,32 @@ export interface Commit {
   files?: string[];
   /** Optional tag or release label attached to this commit. */
   tag?: string;
+}
+
+/** Represents a single file change inside a commit diff. */
+export interface CommitFileChange {
+  /** Repository-relative file path. */
+  path: string;
+  /** Change type detected from Git trees. */
+  status: "added" | "modified" | "deleted";
+  /** Number of added lines. */
+  additions: number;
+  /** Number of deleted lines. */
+  deletions: number;
+}
+
+/** Full commit details returned by GET /api/repo/[id]/commit/[hash]. */
+export interface CommitDetail {
+  /** Core commit metadata. */
+  commit: Commit;
+  /** Full parent commit hashes. */
+  parents: string[];
+  /** All branches containing this commit. */
+  branches: string[];
+  /** Per-file diff breakdown. */
+  files: CommitFileChange[];
+  /** Module/directory prefixes touched by this commit. */
+  touchedModules: string[];
 }
 
 /** Represents a Git branch tracked in the repository. */

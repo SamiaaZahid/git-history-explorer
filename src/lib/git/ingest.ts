@@ -4,10 +4,10 @@ import path from "node:path";
 import git from "isomorphic-git";
 import http from "isomorphic-git/http/node";
 import type { Branch, Commit, RepoSummary } from "@/lib/types";
+import { buildCommitGraph } from "./graph";
 import { RepoErrors, RepoIngestionError } from "./errors";
 import {
   assertBranchLimit,
-  assertCommitLimit,
   assertSizeLimit,
   getDirectorySizeBytes,
   MAX_BRANCHES,
@@ -46,9 +46,8 @@ export interface CachedRepoManifest {
 }
 
 const CACHE_ROOT = path.join(process.cwd(), ".cache", "repos");
-const BRANCH_COLORS: Branch["color"][] = ["violet", "cyan", "amber", "emerald"];
 
-function getRepoDir(cacheKey: string): string {
+export function getRepoDir(cacheKey: string): string {
   return path.join(CACHE_ROOT, cacheKey);
 }
 
@@ -56,7 +55,7 @@ function getManifestPath(cacheKey: string): string {
   return path.join(getRepoDir(cacheKey), "manifest.json");
 }
 
-async function readCachedManifest(
+export async function readCachedManifest(
   cacheKey: string
 ): Promise<CachedRepoManifest | null> {
   try {
@@ -77,13 +76,6 @@ async function writeCachedManifest(
     JSON.stringify(manifest, null, 2),
     "utf8"
   );
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 function classifyGitError(err: unknown): RepoIngestionError {
@@ -272,59 +264,12 @@ export async function ingestRepository(
       progress: 55,
     });
 
-    const remoteBranches = (
-      await git.listBranches({ fs, dir: repoDir, remote: "origin" })
-    ).filter((b) => b !== "HEAD");
+    const { branches, commits } = await buildCommitGraph(repoDir, {
+      defaultBranch: defaultBranchName,
+      enforceLimits: true,
+    });
 
-    assertBranchLimit(remoteBranches.length, MAX_BRANCHES);
-
-    const branches: Branch[] = [];
-    const commitMap = new Map<string, Commit>();
-    const authors = new Set<string>();
-
-    for (let i = 0; i < remoteBranches.length; i += 1) {
-      const branchName = remoteBranches[i];
-      const logEntries = await git.log({
-        fs,
-        dir: repoDir,
-        ref: `origin/${branchName}`,
-        depth: MAX_COMMITS_PER_BRANCH + 1,
-      });
-
-      assertCommitLimit(branchName, logEntries.length, MAX_COMMITS_PER_BRANCH);
-
-      branches.push({
-        name: branchName,
-        headHash: logEntries[0]?.oid.slice(0, 7) ?? "",
-        isDefault: branchName === defaultBranchName,
-        laneIndex: i,
-        color: BRANCH_COLORS[i % BRANCH_COLORS.length],
-        commitCount: logEntries.length,
-      });
-
-      for (const entry of logEntries) {
-        const { oid, commit } = entry;
-        authors.add(commit.author.name);
-        if (!commitMap.has(oid)) {
-          const [subject, ...rest] = commit.message.trim().split(/\r?\n/);
-          const body = rest.join("\n").trim();
-          commitMap.set(oid, {
-            hash: oid,
-            shortHash: oid.slice(0, 7),
-            message: subject || "(no commit message)",
-            body: body || undefined,
-            author: commit.author.name,
-            authorInitials: getInitials(commit.author.name),
-            date: new Date(commit.author.timestamp * 1000).toISOString(),
-            branch: branchName,
-            parents: commit.parent.map((p) => p.slice(0, 7)),
-            filesChanged: 0,
-            insertions: 0,
-            deletions: 0,
-          });
-        }
-      }
-    }
+    const authors = new Set<string>(commits.map((c) => c.author));
 
     onProgress({
       stage: "mapping dependencies",
@@ -333,9 +278,6 @@ export async function ingestRepository(
     });
 
     const totalFiles = await countTrackedFiles(repoDir);
-    const commits = Array.from(commitMap.values()).sort((a, b) =>
-      b.date.localeCompare(a.date)
-    );
 
     const summary: RepoSummary = {
       owner: parsed.owner,
