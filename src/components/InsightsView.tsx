@@ -1,0 +1,236 @@
+import Link from "next/link";
+import { GlassPanel } from "@/components/GlassPanel";
+import type {
+  CommitActivityPoint,
+  ContributorStat,
+  HotspotFile,
+  LanguageBreakdown,
+  RepoSummary,
+} from "@/lib/types";
+
+interface InsightsViewProps {
+  /** Active repository metadata. */
+  repo: RepoSummary;
+  /** High-churn files ranked by commit count. */
+  hotspots: HotspotFile[];
+  /** Top contributors with commit and diff stats. */
+  contributors: ContributorStat[];
+  /** Periodic commit volume points. */
+  commitActivity: CommitActivityPoint[];
+  /** Language distribution across tracked files. */
+  languages: LanguageBreakdown[];
+}
+
+const LANG_BAR_CLASS: Record<LanguageBreakdown["color"], string> = {
+  violet: "bg-electric-violet",
+  cyan: "bg-secondary",
+  amber: "bg-warning",
+  emerald: "bg-success",
+};
+
+/**
+ * Bento analytics dashboard displaying file churn, commit activity,
+ * contributors, and language distribution (/insights).
+ */
+export function InsightsView({
+  repo,
+  hotspots,
+  contributors,
+  commitActivity,
+  languages,
+}: InsightsViewProps) {
+  const maxChurn = Math.max(...hotspots.map((h) => h.churnCommits), 1);
+  const maxActivity = Math.max(...commitActivity.map((a) => a.commits), 1);
+
+  return (
+    <main className="flex-1 flex flex-col min-w-0 min-h-screen">
+      <header className="px-gutter-lg py-gutter-md border-b border-outline-variant bg-surface/80 backdrop-blur-md flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h1 className="font-headline text-headline-md text-on-surface">
+            Repository Insights
+          </h1>
+          <span className="font-mono text-mono-sm text-secondary tabular-nums">
+            {repo.totalCommits.toLocaleString()} commits • {repo.totalFiles} files
+          </span>
+        </div>
+        <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+          {repo.fullName}
+        </span>
+      </header>
+
+      <div className="flex-1 p-gutter-lg max-w-6xl w-full mx-auto">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-gutter-lg items-stretch">
+          {/* Bento 1: Hot Files (6 cols) */}
+          <GlassPanel className="md:col-span-6 h-full p-6 flex flex-col gap-5">
+            <header className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-title text-title-md text-on-surface">
+                  Hot files
+                </h2>
+                <p className="font-body text-body-sm text-on-surface-variant">
+                  Highest commit churn &amp; multi-author overlap
+                </p>
+              </div>
+              <span className="px-2.5 py-1 rounded-sm bg-surface-container border border-outline-variant font-mono text-mono-sm text-warning">
+                High churn
+              </span>
+            </header>
+
+            <div className="flex flex-col gap-3">
+              {hotspots.map((file, idx) => {
+                const widthPct = Math.round((file.churnCommits / maxChurn) * 100);
+                return (
+                  <div
+                    key={file.path}
+                    className="p-3.5 rounded-md bg-surface-container border border-outline-variant flex flex-col gap-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-mono-sm text-on-surface truncate">
+                        {file.path}
+                      </span>
+                      <span className="font-mono text-mono-sm text-secondary tabular-nums shrink-0">
+                        {file.churnCommits} commits
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${
+                          idx < 2 ? "bg-electric-violet" : "bg-secondary"
+                        }`}
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </GlassPanel>
+
+          {/* Bento 2: Weekly Commit Velocity (6 cols) */}
+          <GlassPanel className="md:col-span-6 h-full p-6 flex flex-col justify-between gap-5">
+            <header className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="font-title text-title-md text-on-surface">
+                  Commit cadence
+                </h2>
+                <p className="font-body text-body-sm text-on-surface-variant">
+                  Commits and merges across recent intervals
+                </p>
+              </div>
+              <span className="font-mono text-mono-sm text-secondary">
+                {commitActivity.length} periods
+              </span>
+            </header>
+
+            <div className="grid grid-cols-8 gap-2 items-end h-44 pt-4">
+              {commitActivity.map((point) => {
+                const heightPct = Math.max(
+                  Math.round((point.commits / maxActivity) * 100),
+                  8
+                );
+                return (
+                  <div
+                    key={point.label}
+                    className="h-full flex flex-col items-center justify-end gap-2"
+                  >
+                    <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                      {point.commits}
+                    </span>
+                    <div className="w-full flex-1 flex items-end">
+                      <div
+                        className="w-full rounded-t-sm bg-gradient-to-t from-primary to-secondary"
+                        style={{ height: `${heightPct}%` }}
+                        title={`${point.label}: ${point.commits} commits, ${point.merges} merges`}
+                      />
+                    </div>
+                    <span className="font-mono text-mono-sm text-outline">
+                      {point.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="pt-3 border-t border-outline-variant flex flex-wrap gap-3">
+              {languages.map((lang) => (
+                <div
+                  key={lang.name}
+                  className="flex items-center gap-2 font-mono text-mono-sm text-on-surface-variant"
+                >
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full ${
+                      LANG_BAR_CLASS[lang.color]
+                    }`}
+                  />
+                  <span>
+                    {lang.name} ({lang.percentage}%)
+                  </span>
+                </div>
+              ))}
+            </div>
+          </GlassPanel>
+
+          {/* Bento 3: Contributors per Module (12 cols) */}
+          <GlassPanel className="md:col-span-12 p-6 flex flex-col gap-5">
+            <header className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-title text-title-md text-on-surface">
+                  Top contributors
+                </h2>
+                <p className="font-body text-body-sm text-on-surface-variant">
+                  Commit ownership and primary modules touched
+                </p>
+              </div>
+              <Link
+                href="/modules"
+                className="font-mono text-mono-sm text-secondary hover:underline"
+              >
+                Inspect module graph →
+              </Link>
+            </header>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+              {contributors.map((person) => (
+                <div
+                  key={person.name}
+                  className="h-full p-4 rounded-md bg-surface-container border border-outline-variant flex flex-col justify-between gap-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-full bg-primary-container border border-electric-violet/40 flex items-center justify-center font-mono text-mono-sm text-on-primary-container shrink-0">
+                        {person.initials}
+                      </span>
+                      <span className="font-title text-title-md text-on-surface truncate">
+                        {person.name}
+                      </span>
+                    </div>
+                    <span className="font-mono text-mono-sm text-secondary tabular-nums shrink-0">
+                      {person.commits}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 font-mono text-mono-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="text-on-surface-variant">Top module</span>
+                      <span className="text-on-surface truncate max-w-[130px]">
+                        {person.topModule}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between tabular-nums">
+                      <span className="text-success">
+                        +{person.additions.toLocaleString()}
+                      </span>
+                      <span className="text-error">
+                        -{person.deletions.toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </GlassPanel>
+        </div>
+      </div>
+    </main>
+  );
+}
