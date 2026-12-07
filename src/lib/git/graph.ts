@@ -54,6 +54,13 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+function splitLines(bytes: Uint8Array | null): string[] {
+  if (!bytes || bytes.length === 0) return [];
+  const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+  if (text === "") return [];
+  return text.replace(/\r?\n$/, "").split(/\r?\n/);
+}
+
 /**
  * Counts line-level additions and deletions between two UTF-8 text buffers.
  */
@@ -61,20 +68,8 @@ function countLineDiff(
   beforeBytes: Uint8Array | null,
   afterBytes: Uint8Array | null
 ): { additions: number; deletions: number } {
-  const decoder = new TextDecoder("utf-8", { fatal: false });
-  const beforeLines = beforeBytes
-    ? decoder.decode(beforeBytes).split(/\r?\n/)
-    : [];
-  const afterLines = afterBytes
-    ? decoder.decode(afterBytes).split(/\r?\n/)
-    : [];
-
-  if (beforeBytes && beforeLines.length === 1 && beforeLines[0] === "") {
-    beforeLines.length = 0;
-  }
-  if (afterBytes && afterLines.length === 1 && afterLines[0] === "") {
-    afterLines.length = 0;
-  }
+  const beforeLines = splitLines(beforeBytes);
+  const afterLines = splitLines(afterBytes);
 
   // Use LCS for normal files; fall back to frequency map for very large files.
   if (beforeLines.length * afterLines.length <= 400_000) {
