@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { AnalyzeView } from "@/components/AnalyzeView";
-import { mockAnalysisSteps, mockRepoSummary } from "@/lib/mock";
 
 /**
  * Loading and repository analysis progress route (/analyze).
@@ -14,7 +13,7 @@ export default function AnalyzePage() {
         </div>
       }
     >
-      <AnalyzeView repo={mockRepoSummary} steps={mockAnalysisSteps} />
+      <AnalyzeView />
     </Suspense>
   );
 }

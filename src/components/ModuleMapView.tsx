@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Background,
   Controls,
@@ -13,13 +15,24 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { useActiveRepoId } from "@/lib/useActiveRepoId";
 import type { Dependency, Module } from "@/lib/types";
 
-interface ModuleMapViewProps {
-  /** Modules discovered by static source analysis. */
-  modules: Module[];
-  /** Directed dependency edges between modules. */
-  dependencies: Dependency[];
+interface ModuleFileItem {
+  path: string;
+  language: string;
+  lines: number;
+}
+
+interface ModuleDetailResponse {
+  module: Module;
+  files: ModuleFileItem[];
+  dependsOn: Dependency[];
+  usedBy: Dependency[];
+  summary: string;
+  summarySource: "ai" | "fallback";
+  model: string;
+  cached: boolean;
 }
 
 interface ModuleNodeData extends Record<string, unknown> {
@@ -41,32 +54,32 @@ function ModuleNode({ data }: NodeProps<Node<ModuleNodeData>>) {
 
   return (
     <div
-      className={`w-60 p-4 rounded-lg border text-left flex flex-col gap-1.5 transition-colors duration-state-change ${borderClass}`}
+      className={`w-56 p-3.5 rounded-lg border backdrop-blur-md transition-colors duration-state-change ${borderClass}`}
     >
       <Handle
         type="target"
         position={Position.Top}
-        className="!w-2 !h-2 !bg-secondary !border-background"
+        className="!w-2 !h-2 !bg-secondary !border-0"
       />
-      <div className="flex items-center justify-between gap-2">
-        <span
-          className={`font-mono text-mono-md truncate ${
-            isSelected ? "text-on-primary-container" : "text-on-surface"
-          }`}
-        >
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <span className="font-mono text-mono-md text-on-surface font-medium truncate">
           {module.name}
         </span>
-        <span className="font-mono text-mono-sm text-secondary shrink-0 tabular-nums">
-          {module.fileCount} files
+        <span className="px-1.5 py-0.5 rounded-sm bg-surface-container-high font-mono text-mono-sm text-secondary shrink-0">
+          {module.language}
         </span>
       </div>
-      <p className="font-body text-body-sm text-on-surface-variant line-clamp-2">
+      <p className="font-body text-body-sm text-on-surface-variant line-clamp-2 mb-2.5">
         {module.description}
       </p>
+      <div className="flex items-center justify-between font-mono text-mono-sm text-outline tabular-nums">
+        <span>{module.fileCount} files</span>
+        <span>{module.linesOfCode.toLocaleString()} loc</span>
+      </div>
       <Handle
         type="source"
         position={Position.Bottom}
-        className="!w-2 !h-2 !bg-electric-violet !border-background"
+        className="!w-2 !h-2 !bg-electric-violet !border-0"
       />
     </div>
   );
@@ -83,8 +96,70 @@ const LAYER_ORDER: Module["layer"][] = ["entry", "core", "infra"];
  * Violet edges indicate "Depends on" (outgoing from selected module);
  * Cyan edges indicate "Used by" (incoming to selected module).
  */
-export function ModuleMapView({ modules, dependencies }: ModuleMapViewProps) {
-  const [selectedId, setSelectedId] = useState<string>(modules[0]?.id ?? "");
+export function ModuleMapView() {
+  const searchParams = useSearchParams();
+  const initialSelected = searchParams.get("selected");
+  const { repoId, resolving } = useActiveRepoId();
+
+  const [modules, setModules] = useState<Module[]>([]);
+  const [dependencies, setDependencies] = useState<Dependency[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string>(initialSelected ?? "");
+
+  const [moduleDetail, setModuleDetail] = useState<ModuleDetailResponse | null>(
+    null
+  );
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  useEffect(() => {
+    if (initialSelected) {
+      setSelectedId(initialSelected);
+    }
+  }, [initialSelected]);
+
+  useEffect(() => {
+    if (!repoId) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    fetch(`/api/repo/${encodeURIComponent(repoId)}/modules`)
+      .then(async (res) => {
+        const data = (await res.json()) as {
+          modules?: Module[];
+          dependencies?: Dependency[];
+          message?: string;
+        };
+        if (!res.ok) {
+          throw new Error(data.message ?? "Failed to analyze modules.");
+        }
+        return data;
+      })
+      .then((data) => {
+        if (cancelled) return;
+        const mods = data.modules ?? [];
+        setModules(mods);
+        setDependencies(data.dependencies ?? []);
+        setSelectedId((prev) =>
+          prev && mods.some((m) => m.id === prev) ? prev : mods[0]?.id ?? ""
+        );
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : "Failed to load module map."
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [repoId]);
 
   const moduleMap = useMemo(() => {
     const map = new Map<string, Module>();
@@ -93,6 +168,33 @@ export function ModuleMapView({ modules, dependencies }: ModuleMapViewProps) {
   }, [modules]);
 
   const selectedModule = moduleMap.get(selectedId) ?? modules[0] ?? null;
+
+  useEffect(() => {
+    if (!repoId || !selectedModule) {
+      setModuleDetail(null);
+      return;
+    }
+    let cancelled = false;
+    setDetailLoading(true);
+
+    fetch(
+      `/api/repo/${encodeURIComponent(repoId)}/modules/${encodeURIComponent(selectedModule.id)}`
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: ModuleDetailResponse | null) => {
+        if (!cancelled) setModuleDetail(data);
+      })
+      .catch(() => {
+        if (!cancelled) setModuleDetail(null);
+      })
+      .finally(() => {
+        if (!cancelled) setDetailLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [repoId, selectedModule]);
 
   const dependsOnIds = useMemo(() => {
     if (!selectedModule) return new Set<string>();
@@ -212,6 +314,65 @@ export function ModuleMapView({ modules, dependencies }: ModuleMapViewProps) {
     [usedByIds, moduleMap]
   );
 
+  if (resolving || loading) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-8 font-mono text-mono-sm text-on-surface-variant">
+        Analyzing module dependencies from default branch...
+      </div>
+    );
+  }
+
+  if (!repoId) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center text-center p-8 gap-4">
+        <span
+          className="material-symbols-outlined text-headline-lg text-on-surface-variant"
+          aria-hidden="true"
+        >
+          hub
+        </span>
+        <h1 className="font-title text-title-lg text-on-surface">
+          No repository analyzed yet
+        </h1>
+        <p className="font-body text-body-md text-on-surface-variant max-w-md">
+          Analyze a public GitHub repository first to inspect its static module
+          dependency map.
+        </p>
+        <Link
+          href="/"
+          className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change"
+        >
+          Analyze a Repository
+        </Link>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center text-center p-8 gap-4">
+        <span
+          className="material-symbols-outlined text-headline-lg text-error"
+          aria-hidden="true"
+        >
+          error
+        </span>
+        <h1 className="font-title text-title-lg text-on-surface">
+          Unable to load module map
+        </h1>
+        <p className="font-body text-body-md text-on-surface-variant max-w-md">
+          {error}
+        </p>
+        <Link
+          href="/"
+          className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change"
+        >
+          Return to Landing
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="flex-1 flex flex-col lg:flex-row min-w-0 min-h-screen">
       {/* Centre: Data-Driven React Flow Module Graph */}
@@ -238,37 +399,57 @@ export function ModuleMapView({ modules, dependencies }: ModuleMapViewProps) {
         </header>
 
         <div className="flex-1 min-h-[540px] bg-surface-container-lowest/60">
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            onNodeClick={(_, node) => setSelectedId(node.id)}
-            fitView
-            fitViewOptions={{ padding: 0.2 }}
-            proOptions={{ hideAttribution: true }}
-          >
-            <Background color="#262638" gap={24} size={1} />
-            <Controls
-              showInteractive={false}
-              className="!bg-surface-container !border-outline-variant [&>button]:!bg-surface-container [&>button]:!border-outline-variant [&>button]:!text-on-surface"
-            />
-          </ReactFlow>
+          {modules.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center p-8 gap-2">
+              <p className="font-title text-title-md text-on-surface">
+                No source modules detected
+              </p>
+              <p className="font-body text-body-sm text-on-surface-variant">
+                The default branch did not contain recognizable source folders.
+              </p>
+            </div>
+          ) : (
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              onNodeClick={(_, node) => setSelectedId(node.id)}
+              fitView
+              fitViewOptions={{ padding: 0.2 }}
+              proOptions={{ hideAttribution: true }}
+            >
+              <Background color="#262638" gap={24} size={1} />
+              <Controls
+                showInteractive={false}
+                className="!bg-surface-container !border-outline-variant [&>button]:!bg-surface-container [&>button]:!border-outline-variant [&>button]:!text-on-surface"
+              />
+            </ReactFlow>
+          )}
         </div>
       </main>
 
       {/* Right: Selected Module Inspector */}
-      <aside className="w-full lg:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-outline-variant bg-surface-container-low/90 backdrop-blur-md p-6 flex flex-col gap-6">
+      <aside className="w-full lg:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-outline-variant bg-surface-container-low/90 backdrop-blur-md p-6 flex flex-col gap-6 overflow-y-auto">
         {selectedModule ? (
           <>
-            <div className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-secondary">
-                Selected module
-              </span>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-label text-label-sm text-secondary">
+                  Selected module
+                </span>
+                {moduleDetail && (
+                  <span className="font-mono text-mono-sm text-on-surface-variant">
+                    {moduleDetail.summarySource === "ai" ? "AI summary" : "Rule-based"}
+                  </span>
+                )}
+              </div>
               <h2 className="font-mono text-headline-md text-on-surface">
                 {selectedModule.name}
               </h2>
               <p className="font-body text-body-sm text-on-surface-variant">
-                {selectedModule.description}
+                {detailLoading
+                  ? "Loading module summary..."
+                  : moduleDetail?.summary ?? selectedModule.description}
               </p>
             </div>
 
@@ -355,6 +536,30 @@ export function ModuleMapView({ modules, dependencies }: ModuleMapViewProps) {
                 </div>
               </div>
             </section>
+
+            {/* Real Files in Module */}
+            {moduleDetail && moduleDetail.files.length > 0 && (
+              <section className="flex flex-col gap-2.5">
+                <h3 className="font-label text-label-sm text-on-surface-variant">
+                  Files ({moduleDetail.files.length})
+                </h3>
+                <div className="flex flex-col gap-1.5 max-h-60 overflow-y-auto">
+                  {moduleDetail.files.slice(0, 40).map((file) => (
+                    <div
+                      key={file.path}
+                      className="px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant flex items-center justify-between gap-2"
+                    >
+                      <span className="font-mono text-mono-sm text-on-surface truncate">
+                        {file.path}
+                      </span>
+                      <span className="font-mono text-mono-sm text-on-surface-variant shrink-0 tabular-nums">
+                        {file.lines}L
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
           </>
         ) : (
           <div className="flex-1 flex items-center justify-center font-body text-body-sm text-on-surface-variant">

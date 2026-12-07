@@ -1,23 +1,19 @@
+import { Suspense } from "react";
 import { InsightsView } from "@/components/InsightsView";
-import {
-  mockCommitActivity,
-  mockContributors,
-  mockHotspots,
-  mockLanguages,
-  mockRepoSummary,
-} from "@/lib/mock";
 
 /**
  * Repository Insights bento analytics route (/insights).
  */
 export default function InsightsPage() {
   return (
-    <InsightsView
-      repo={mockRepoSummary}
-      hotspots={mockHotspots}
-      contributors={mockContributors}
-      commitActivity={mockCommitActivity}
-      languages={mockLanguages}
-    />
+    <Suspense
+      fallback={
+        <div className="flex-1 flex items-center justify-center p-8 font-mono text-mono-sm text-on-surface-variant">
+          Loading insights...
+        </div>
+      }
+    >
+      <InsightsView />
+    </Suspense>
   );
 }

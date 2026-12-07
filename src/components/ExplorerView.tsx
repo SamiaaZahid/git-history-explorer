@@ -1,14 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import type { Branch, Commit } from "@/lib/types";
-
-interface ExplorerViewProps {
-  /** Commits to render in the interactive commit graph. */
-  commits: Commit[];
-  /** Branches used for lane colors and filter pills. */
-  branches: Branch[];
-}
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useActiveRepoId } from "@/lib/useActiveRepoId";
+import type { Branch, Commit, CommitDetail } from "@/lib/types";
 
 const BRANCH_HEX: Record<Branch["color"], string> = {
   violet: "#8B5CF6",
@@ -17,17 +12,76 @@ const BRANCH_HEX: Record<Branch["color"], string> = {
   emerald: "#34D399",
 };
 
+interface ExplainResponse {
+  summary: string;
+  source: "ai" | "fallback";
+  model: string;
+  cached: boolean;
+}
+
 /**
  * Interactive Commit Graph & Commit Detail Inspector (/explorer).
+ * Backed by GET /api/repo/[id]/commits, GET /api/repo/[id]/commit/[hash], and POST /api/explain/commit.
  */
-export function ExplorerView({ commits, branches }: ExplorerViewProps) {
+export function ExplorerView() {
+  const { repoId, resolving } = useActiveRepoId();
+  const [commits, setCommits] = useState<Commit[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const [selectedBranch, setSelectedBranch] = useState<string>("all");
   const [selectedAuthor, setSelectedAuthor] = useState<string>("all");
-  const [previewEmpty, setPreviewEmpty] = useState(false);
-  const [selectedHash, setSelectedHash] = useState<string>(
-    commits[0]?.shortHash ?? ""
-  );
+  const [searchText, setSearchText] = useState<string>("");
+  const [selectedHash, setSelectedHash] = useState<string>("");
   const [copied, setCopied] = useState(false);
+
+  const [detail, setDetail] = useState<CommitDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [explanation, setExplanation] = useState<ExplainResponse | null>(null);
+  const [explainLoading, setExplainLoading] = useState(false);
+  const [explainError, setExplainError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!repoId) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    fetch(`/api/repo/${encodeURIComponent(repoId)}/commits?limit=200`)
+      .then(async (res) => {
+        const data = (await res.json()) as {
+          commits?: Commit[];
+          branches?: Branch[];
+          message?: string;
+        };
+        if (!res.ok) {
+          throw new Error(data.message ?? "Failed to load commits.");
+        }
+        return data;
+      })
+      .then((data) => {
+        if (cancelled) return;
+        const loadedCommits = data.commits ?? [];
+        setCommits(loadedCommits);
+        setBranches(data.branches ?? []);
+        setSelectedHash(loadedCommits[0]?.hash ?? "");
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : "Failed to load commit history."
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [repoId]);
 
   const branchColorMap = useMemo(() => {
     const map = new Map<string, { color: string; laneIndex: number }>();
@@ -44,21 +98,59 @@ export function ExplorerView({ commits, branches }: ExplorerViewProps) {
   }, [commits]);
 
   const filteredCommits = useMemo(() => {
-    if (previewEmpty) return [];
+    const q = searchText.trim().toLowerCase();
     return commits.filter((c) => {
-      const branchOk = selectedBranch === "all" || c.branch === selectedBranch;
+      const branchOk =
+        selectedBranch === "all" ||
+        c.branch === selectedBranch ||
+        (c.branches ?? []).includes(selectedBranch);
       const authorOk = selectedAuthor === "all" || c.author === selectedAuthor;
-      return branchOk && authorOk;
+      const textOk =
+        !q ||
+        c.message.toLowerCase().includes(q) ||
+        c.shortHash.toLowerCase().includes(q) ||
+        (c.files ?? []).some((f) => f.toLowerCase().includes(q));
+      return branchOk && authorOk && textOk;
     });
-  }, [commits, previewEmpty, selectedBranch, selectedAuthor]);
+  }, [commits, selectedBranch, selectedAuthor, searchText]);
 
   const activeCommit = useMemo(
     () =>
-      filteredCommits.find((c) => c.shortHash === selectedHash) ??
+      filteredCommits.find((c) => c.hash === selectedHash) ??
       filteredCommits[0] ??
       null,
     [filteredCommits, selectedHash]
   );
+
+  // Load full commit detail (diff stats, branches, touchedModules) when selection changes
+  useEffect(() => {
+    if (!repoId || !activeCommit) {
+      setDetail(null);
+      return;
+    }
+    let cancelled = false;
+    setDetailLoading(true);
+    setExplanation(null);
+    setExplainError(null);
+
+    fetch(
+      `/api/repo/${encodeURIComponent(repoId)}/commit/${encodeURIComponent(activeCommit.hash)}`
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: CommitDetail | null) => {
+        if (!cancelled) setDetail(data);
+      })
+      .catch(() => {
+        if (!cancelled) setDetail(null);
+      })
+      .finally(() => {
+        if (!cancelled) setDetailLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [repoId, activeCommit]);
 
   const handleCopyHash = async (hash: string) => {
     try {
@@ -69,6 +161,93 @@ export function ExplorerView({ commits, branches }: ExplorerViewProps) {
       // Clipboard API may be unavailable in restricted contexts.
     }
   };
+
+  const handleExplainCommit = async () => {
+    if (!repoId || !activeCommit) return;
+    setExplainLoading(true);
+    setExplainError(null);
+    try {
+      const res = await fetch("/api/explain/commit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          repoId,
+          hash: activeCommit.hash,
+          stream: false,
+        }),
+      });
+      const data = (await res.json()) as ExplainResponse & { message?: string };
+      if (!res.ok) {
+        throw new Error(data.message ?? "Failed to explain commit.");
+      }
+      setExplanation(data);
+    } catch (err) {
+      setExplainError(
+        err instanceof Error ? err.message : "Failed to explain commit."
+      );
+    } finally {
+      setExplainLoading(false);
+    }
+  };
+
+  if (resolving || loading) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-8 font-mono text-mono-sm text-on-surface-variant">
+        Loading commit graph...
+      </div>
+    );
+  }
+
+  if (!repoId) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center text-center p-8 gap-4">
+        <span
+          className="material-symbols-outlined text-headline-lg text-on-surface-variant"
+          aria-hidden="true"
+        >
+          account_tree
+        </span>
+        <h1 className="font-title text-title-lg text-on-surface">
+          No repository analyzed yet
+        </h1>
+        <p className="font-body text-body-md text-on-surface-variant max-w-md">
+          Analyze a public GitHub repository first to explore its real commit
+          and branch lineage.
+        </p>
+        <Link
+          href="/"
+          className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change"
+        >
+          Analyze a Repository
+        </Link>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center text-center p-8 gap-4">
+        <span
+          className="material-symbols-outlined text-headline-lg text-error"
+          aria-hidden="true"
+        >
+          error
+        </span>
+        <h1 className="font-title text-title-lg text-on-surface">
+          Unable to load commit history
+        </h1>
+        <p className="font-body text-body-md text-on-surface-variant max-w-md">
+          {error}
+        </p>
+        <Link
+          href="/"
+          className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change"
+        >
+          Return to Landing
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 flex flex-col lg:flex-row min-w-0 min-h-screen">
@@ -89,9 +268,9 @@ export function ExplorerView({ commits, branches }: ExplorerViewProps) {
                   : "bg-surface-container border-outline-variant text-on-surface-variant hover:text-on-surface"
               }`}
             >
-              All branches
+              All branches ({branches.length})
             </button>
-            {branches.map((branch) => {
+            {branches.slice(0, 8).map((branch) => {
               const isSelected = selectedBranch === branch.name;
               return (
                 <button
@@ -123,13 +302,14 @@ export function ExplorerView({ commits, branches }: ExplorerViewProps) {
             </select>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setPreviewEmpty((prev) => !prev)}
-            className="px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface-variant hover:text-on-surface hover:border-electric-violet transition-colors duration-state-change"
-          >
-            {previewEmpty ? "Show commits" : "Preview empty state"}
-          </button>
+          <input
+            type="search"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder="Search message, hash, file..."
+            aria-label="Search commits"
+            className="px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface placeholder:text-on-surface-variant focus:border-electric-violet focus:ring-0"
+          />
         </header>
 
         {/* Graph Canvas */}
@@ -146,13 +326,13 @@ export function ExplorerView({ commits, branches }: ExplorerViewProps) {
                 No commits match the active filters
               </h2>
               <p className="font-body text-body-sm text-on-surface-variant max-w-sm">
-                Reset the branch or author filter to view the repository commit
-                lineage.
+                Reset the branch, author, or search filter to view the
+                repository commit lineage.
               </p>
               <button
                 type="button"
                 onClick={() => {
-                  setPreviewEmpty(false);
+                  setSearchText("");
                   setSelectedBranch("all");
                   setSelectedAuthor("all");
                 }}
@@ -163,7 +343,7 @@ export function ExplorerView({ commits, branches }: ExplorerViewProps) {
             </div>
           ) : (
             filteredCommits.map((commit) => {
-              const isSelected = activeCommit?.shortHash === commit.shortHash;
+              const isSelected = activeCommit?.hash === commit.hash;
               const laneInfo = branchColorMap.get(commit.branch) ?? {
                 color: "#8B5CF6",
                 laneIndex: 0,
@@ -175,7 +355,7 @@ export function ExplorerView({ commits, branches }: ExplorerViewProps) {
                 <button
                   key={commit.hash}
                   type="button"
-                  onClick={() => setSelectedHash(commit.shortHash)}
+                  onClick={() => setSelectedHash(commit.hash)}
                   className={`relative w-full text-left p-3.5 rounded-lg border flex items-center gap-4 transition-colors duration-state-change ${
                     isSelected
                       ? "bg-surface-container-high border-electric-violet"
@@ -277,7 +457,7 @@ export function ExplorerView({ commits, branches }: ExplorerViewProps) {
       </main>
 
       {/* Right: Commit Detail Panel */}
-      <aside className="w-full lg:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-outline-variant bg-surface-container-low/90 backdrop-blur-md p-6 flex flex-col gap-5">
+      <aside className="w-full lg:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-outline-variant bg-surface-container-low/90 backdrop-blur-md p-6 flex flex-col gap-5 overflow-y-auto">
         {activeCommit ? (
           <>
             <div className="flex items-center justify-between">
@@ -322,50 +502,94 @@ export function ExplorerView({ commits, branches }: ExplorerViewProps) {
               </div>
             </div>
 
-            {/* Commit Message Body (only shown when commit message provides one) */}
+            {/* Commit Message Body */}
             <section className="p-4 rounded-lg bg-surface-container border border-electric-violet/40 flex flex-col gap-2">
-              <header className="flex items-center gap-2">
-                <span
-                  className="material-symbols-outlined text-secondary text-title-md"
-                  aria-hidden="true"
+              <header className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span
+                    className="material-symbols-outlined text-secondary text-title-md"
+                    aria-hidden="true"
+                  >
+                    description
+                  </span>
+                  <h3 className="font-label text-label-lg text-on-surface">
+                    Commit Notes
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleExplainCommit}
+                  disabled={explainLoading}
+                  className="px-2.5 py-1 rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-electric-violet disabled:opacity-50 transition-colors duration-state-change"
                 >
-                  description
-                </span>
-                <h3 className="font-label text-label-lg text-on-surface">
-                  Commit Notes
-                </h3>
+                  {explainLoading ? "Explaining..." : "Explain"}
+                </button>
               </header>
               <p className="font-body text-body-sm text-on-surface-variant text-pretty">
                 {activeCommit.body ??
                   "No extended commit message body was provided for this commit."}
               </p>
+              {explainError && (
+                <p className="font-mono text-mono-sm text-error">
+                  {explainError}
+                </p>
+              )}
+              {explanation && (
+                <div className="mt-2 pt-2 border-t border-outline-variant flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between font-mono text-mono-sm text-secondary">
+                    <span>
+                      {explanation.source === "ai" ? "AI Explanation" : "Rule-based Summary"}
+                    </span>
+                    <span>{explanation.model}</span>
+                  </div>
+                  <p className="font-body text-body-sm text-on-surface whitespace-pre-wrap">
+                    {explanation.summary}
+                  </p>
+                </div>
+              )}
             </section>
 
             {/* Changed Files */}
             <section className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-label text-label-sm text-on-surface-variant">
-                  Changed files ({activeCommit.filesChanged})
+                  Changed files ({detail?.files.length ?? activeCommit.filesChanged})
                 </h3>
                 <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                  +{activeCommit.insertions} / -{activeCommit.deletions}
+                  +{detail?.commit.insertions ?? activeCommit.insertions} / -
+                  {detail?.commit.deletions ?? activeCommit.deletions}
                 </span>
               </div>
-              <div className="flex flex-col gap-2">
-                {(activeCommit.files ?? []).map((filePath) => (
-                  <div
-                    key={filePath}
-                    className="px-3 py-2 rounded-md bg-surface-container border border-outline-variant flex items-center justify-between gap-2"
-                  >
-                    <span className="font-mono text-mono-sm text-on-surface truncate">
-                      {filePath}
-                    </span>
-                    <span className="font-mono text-mono-sm text-on-surface-variant shrink-0">
-                      modified
-                    </span>
-                  </div>
-                ))}
-              </div>
+              {detailLoading ? (
+                <p className="font-mono text-mono-sm text-on-surface-variant">
+                  Loading file diff stats...
+                </p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {(detail?.files ??
+                    (activeCommit.files ?? []).map((p) => ({
+                      path: p,
+                      status: "modified" as const,
+                      additions: 0,
+                      deletions: 0,
+                    }))).map((file) => (
+                    <div
+                      key={file.path}
+                      className="px-3 py-2 rounded-md bg-surface-container border border-outline-variant flex items-center justify-between gap-2"
+                    >
+                      <span className="font-mono text-mono-sm text-on-surface truncate">
+                        {file.path}
+                      </span>
+                      <span className="font-mono text-mono-sm text-on-surface-variant shrink-0">
+                        {file.status}
+                        {file.additions > 0 || file.deletions > 0
+                          ? ` (+${file.additions}/-${file.deletions})`
+                          : ""}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
           </>
         ) : (

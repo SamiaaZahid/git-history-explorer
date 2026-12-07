@@ -1,28 +1,54 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useActiveRepoId } from "@/lib/useActiveRepoId";
 import type { ChatMessage, Citation, RepoSummary } from "@/lib/types";
 
-interface AskViewProps {
-  /** Active repository summary for grounding header counts. */
-  repo: RepoSummary;
-  /** Initial conversation messages with citations. */
-  initialMessages: ChatMessage[];
-  /** Suggested starter questions displayed when starting a thread. */
-  suggestedQuestions: string[];
-}
+const DEFAULT_SUGGESTIONS = [
+  "What are the main modules and how do they depend on each other?",
+  "What were the most recent commits and which files did they touch?",
+  "Which commits include explicit reasons in their commit messages?",
+  "How is the source code organized on the default branch?",
+];
 
 /**
  * Ask the Repo AI conversation view with clickable commit/file citations (/ask).
+ * Queries POST /api/repo/[id]/ask for grounded answers.
  */
-export function AskView({
-  repo,
-  initialMessages,
-  suggestedQuestions,
-}: AskViewProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
+export function AskView() {
+  const { repoId, resolving } = useActiveRepoId();
+  const [repo, setRepo] = useState<RepoSummary | null>(null);
+  const [loadingRepo, setLoadingRepo] = useState(false);
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [askError, setAskError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!repoId) return;
+    let cancelled = false;
+    setLoadingRepo(true);
+
+    fetch(`/api/repo/${encodeURIComponent(repoId)}/commits?limit=1`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { summary?: RepoSummary } | null) => {
+        if (!cancelled && data?.summary) {
+          setRepo(data.summary);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setRepo(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingRepo(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [repoId]);
 
   const allCitations = useMemo(() => {
     const list: Citation[] = [];
@@ -32,9 +58,7 @@ export function AskView({
     return list;
   }, [messages]);
 
-  const [selectedCitationId, setSelectedCitationId] = useState<string>(
-    allCitations[0]?.id ?? ""
-  );
+  const [selectedCitationId, setSelectedCitationId] = useState<string>("");
 
   const activeCitation = useMemo(
     () =>
@@ -44,29 +68,91 @@ export function AskView({
     [allCitations, selectedCitationId]
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = inputValue.trim();
-    if (!trimmed) return;
+    if (!trimmed || !repoId || asking) return;
 
     const userMessage: ChatMessage = {
       id: `user-${Date.now()}`,
       role: "user",
       content: trimmed,
-      timestamp: "Just now",
+      timestamp: new Date().toLocaleTimeString(),
     };
 
-    const assistantReply: ChatMessage = {
-      id: `assistant-${Date.now() + 1}`,
-      role: "assistant",
-      content:
-        "Live AI answers will query the local Git and AST index once an LLM key is configured in .env.local. Until then, only indexed repository citations are shown.",
-      timestamp: "Just now",
-    };
-
-    setMessages((prev) => [...prev, userMessage, assistantReply]);
+    setMessages((prev) => [...prev, userMessage]);
     setInputValue("");
+    setAsking(true);
+    setAskError(null);
+
+    try {
+      const res = await fetch(`/api/repo/${encodeURIComponent(repoId)}/ask`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: trimmed }),
+      });
+      const data = (await res.json()) as {
+        answer?: string;
+        citations?: Citation[];
+        message?: string;
+      };
+      if (!res.ok || !data.answer) {
+        throw new Error(data.message ?? "Failed to get repository answer.");
+      }
+
+      const assistantReply: ChatMessage = {
+        id: `assistant-${Date.now() + 1}`,
+        role: "assistant",
+        content: data.answer,
+        timestamp: new Date().toLocaleTimeString(),
+        citations: data.citations ?? [],
+      };
+      setMessages((prev) => [...prev, assistantReply]);
+      if (data.citations && data.citations[0]) {
+        setSelectedCitationId(data.citations[0].id);
+      }
+    } catch (err) {
+      setAskError(
+        err instanceof Error ? err.message : "Failed to query repository."
+      );
+    } finally {
+      setAsking(false);
+    }
   };
+
+  if (resolving || loadingRepo) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-8 font-mono text-mono-sm text-on-surface-variant">
+        Loading repository context...
+      </div>
+    );
+  }
+
+  if (!repoId) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center text-center p-8 gap-4">
+        <span
+          className="material-symbols-outlined text-headline-lg text-on-surface-variant"
+          aria-hidden="true"
+        >
+          auto_awesome
+        </span>
+        <h1 className="font-title text-title-lg text-on-surface">
+          No repository analyzed yet
+        </h1>
+        <p className="font-body text-body-md text-on-surface-variant max-w-md">
+          Analyze a public GitHub repository first to ask questions grounded in
+          real commits and source files.
+        </p>
+        <Link
+          href="/"
+          className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change"
+        >
+          Analyze a Repository
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 flex flex-col lg:flex-row min-w-0 min-h-screen">
@@ -78,12 +164,17 @@ export function AskView({
               Ask the Repo
             </h1>
             <span className="font-mono text-mono-sm text-secondary tabular-nums">
-              Grounded in {repo.totalCommits.toLocaleString()} commits
+              {repo
+                ? `Grounded in ${repo.totalCommits.toLocaleString()} commits`
+                : "Grounded in local Git cache"}
             </span>
           </div>
           <button
             type="button"
-            onClick={() => setMessages([])}
+            onClick={() => {
+              setMessages([]);
+              setAskError(null);
+            }}
             className="px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface-variant hover:text-on-surface hover:border-electric-violet transition-colors duration-state-change"
           >
             New thread
@@ -104,7 +195,7 @@ export function AskView({
               </div>
               <div className="flex flex-col gap-1.5 max-w-md">
                 <h2 className="font-title text-title-md text-on-surface">
-                  Ask a question about {repo.fullName}
+                  Ask a question about {repo?.fullName ?? repoId}
                 </h2>
                 <p className="font-body text-body-sm text-on-surface-variant">
                   Every answer cites real commit hashes and source files from
@@ -112,7 +203,7 @@ export function AskView({
                 </p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-xl">
-                {suggestedQuestions.map((question) => (
+                {DEFAULT_SUGGESTIONS.map((question) => (
                   <button
                     key={question}
                     type="button"
@@ -160,7 +251,7 @@ export function AskView({
                     </span>
                   </header>
 
-                  <p className="font-body text-body-md text-on-surface-variant text-pretty">
+                  <p className="font-body text-body-md text-on-surface-variant text-pretty whitespace-pre-wrap">
                     {msg.content}
                   </p>
 
@@ -203,6 +294,12 @@ export function AskView({
               );
             })
           )}
+
+          {askError && (
+            <div className="p-4 rounded-md bg-error/10 border border-error/40 font-mono text-mono-sm text-error">
+              {askError}
+            </div>
+          )}
         </div>
 
         {/* Prompt Input Bar */}
@@ -220,7 +317,8 @@ export function AskView({
             />
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change shrink-0"
+              disabled={asking || !inputValue.trim()}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet disabled:opacity-50 transition-colors duration-state-change shrink-0"
             >
               <span
                 className="material-symbols-outlined text-title-md"
@@ -228,7 +326,7 @@ export function AskView({
               >
                 auto_awesome
               </span>
-              <span>Ask Repo</span>
+              <span>{asking ? "Asking..." : "Ask Repo"}</span>
             </button>
           </form>
         </footer>
@@ -269,7 +367,11 @@ export function AskView({
             </div>
 
             <Link
-              href={activeCitation.kind === "commit" ? "/explorer" : "/modules"}
+              href={
+                activeCitation.kind === "commit"
+                  ? `/explorer?id=${encodeURIComponent(repoId)}`
+                  : `/modules?id=${encodeURIComponent(repoId)}`
+              }
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-surface-container border border-outline-variant text-on-surface font-label text-label-lg hover:border-electric-violet transition-colors duration-state-change"
             >
               <span>

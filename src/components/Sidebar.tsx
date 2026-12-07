@@ -8,6 +8,8 @@ import { RepoBadge } from "./RepoBadge";
 interface SidebarProps {
   /** Active repository metadata displayed in the sidebar header. */
   repo: RepoSummary;
+  /** Optional active repository cache ID to preserve across workspace routes. */
+  repoId?: string | null;
   /** Callback to open the global Cmd+K command palette. */
   onOpenCommandPalette: () => void;
 }
@@ -22,8 +24,9 @@ const NAV_ITEMS = [
 /**
  * Shared left navigation sidebar for workspace routes (/explorer, /modules, /ask, /insights).
  */
-export function Sidebar({ repo, onOpenCommandPalette }: SidebarProps) {
+export function Sidebar({ repo, repoId, onOpenCommandPalette }: SidebarProps) {
   const pathname = usePathname();
+  const querySuffix = repoId ? `?id=${encodeURIComponent(repoId)}` : "";
 
   return (
     <aside className="relative z-10 w-full lg:w-60 shrink-0 border-b lg:border-b-0 lg:border-r border-outline-variant bg-surface-container-low/80 backdrop-blur-md p-4 flex flex-col justify-between gap-6 lg:min-h-screen">
@@ -79,7 +82,7 @@ export function Sidebar({ repo, onOpenCommandPalette }: SidebarProps) {
             return (
               <Link
                 key={item.href}
-                href={item.href}
+                href={`${item.href}${querySuffix}`}
                 aria-current={isActive ? "page" : undefined}
                 className={
                   isActive

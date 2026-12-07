@@ -1,21 +1,32 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { CommandPalette } from "@/components/CommandPalette";
 import { Sidebar } from "@/components/Sidebar";
-import { mockModules, mockRepoSummary } from "@/lib/mock";
+import type { Module, RepoSummary } from "@/lib/types";
+import { useActiveRepoId } from "@/lib/useActiveRepoId";
 
-/**
- * Shared workspace shell for /explorer, /modules, /ask, and /insights.
- * Hosts the persistent Sidebar and global Cmd+K CommandPalette.
- */
-export default function WorkspaceLayout({
-  children,
-}: Readonly<{
-  children: ReactNode;
-}>) {
+const EMPTY_REPO_SUMMARY: RepoSummary = {
+  owner: "none",
+  name: "No repository",
+  fullName: "No repository loaded",
+  url: "",
+  description: "Analyze a public GitHub repository to explore its history.",
+  defaultBranch: "main",
+  totalCommits: 0,
+  totalBranches: 0,
+  totalContributors: 0,
+  totalFiles: 0,
+  primaryLanguage: "Unknown",
+  analyzedAt: "",
+};
+
+function WorkspaceShell({ children }: { children: ReactNode }) {
+  const { repoId } = useActiveRepoId();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [repo, setRepo] = useState<RepoSummary>(EMPTY_REPO_SUMMARY);
+  const [modules, setModules] = useState<Module[]>([]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -28,9 +39,33 @@ export default function WorkspaceLayout({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  useEffect(() => {
+    if (!repoId) {
+      setRepo(EMPTY_REPO_SUMMARY);
+      setModules([]);
+      return;
+    }
+
+    let cancelled = false;
+    fetch(`/api/repo/${encodeURIComponent(repoId)}/modules`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { summary?: RepoSummary; modules?: Module[] } | null) => {
+        if (cancelled || !data) return;
+        if (data.summary) setRepo(data.summary);
+        if (Array.isArray(data.modules)) setModules(data.modules);
+      })
+      .catch(() => {
+        // Individual views handle and surface specific API errors.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [repoId]);
+
   return (
     <div className="relative min-h-screen flex flex-col lg:flex-row bg-background text-on-surface overflow-x-hidden">
-      {/* Subtle static ambient backdrop matching Stitch design */}
+      {/* Subtle static ambient backdrop */}
       <div
         className="pointer-events-none fixed inset-0 overflow-hidden"
         aria-hidden="true"
@@ -66,7 +101,8 @@ export default function WorkspaceLayout({
       </div>
 
       <Sidebar
-        repo={mockRepoSummary}
+        repo={repo}
+        repoId={repoId}
         onOpenCommandPalette={() => setPaletteOpen(true)}
       />
 
@@ -77,9 +113,32 @@ export default function WorkspaceLayout({
       <CommandPalette
         isOpen={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        repo={mockRepoSummary}
-        modules={mockModules}
+        repo={repo}
+        repoId={repoId}
+        modules={modules}
       />
     </div>
+  );
+}
+
+/**
+ * Shared workspace shell for /explorer, /modules, /ask, and /insights.
+ * Hosts the persistent Sidebar and global Cmd+K CommandPalette.
+ */
+export default function WorkspaceLayout({
+  children,
+}: Readonly<{
+  children: ReactNode;
+}>) {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-background text-on-surface flex items-center justify-center font-mono text-mono-sm">
+          Loading workspace...
+        </div>
+      }
+    >
+      <WorkspaceShell>{children}</WorkspaceShell>
+    </Suspense>
   );
 }

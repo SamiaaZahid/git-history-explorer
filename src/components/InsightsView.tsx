@@ -1,5 +1,9 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { GlassPanel } from "@/components/GlassPanel";
+import { useActiveRepoId } from "@/lib/useActiveRepoId";
 import type {
   CommitActivityPoint,
   ContributorStat,
@@ -8,16 +12,11 @@ import type {
   RepoSummary,
 } from "@/lib/types";
 
-interface InsightsViewProps {
-  /** Active repository metadata. */
+interface InsightsPayload {
   repo: RepoSummary;
-  /** High-churn files ranked by commit count. */
   hotspots: HotspotFile[];
-  /** Top contributors with commit and diff stats. */
   contributors: ContributorStat[];
-  /** Periodic commit volume points. */
   commitActivity: CommitActivityPoint[];
-  /** Language distribution across tracked files. */
   languages: LanguageBreakdown[];
 }
 
@@ -29,16 +28,108 @@ const LANG_BAR_CLASS: Record<LanguageBreakdown["color"], string> = {
 };
 
 /**
- * Bento analytics dashboard displaying file churn, commit activity,
+ * Bento analytics dashboard displaying real file churn, commit activity,
  * contributors, and language distribution (/insights).
  */
-export function InsightsView({
-  repo,
-  hotspots,
-  contributors,
-  commitActivity,
-  languages,
-}: InsightsViewProps) {
+export function InsightsView() {
+  const { repoId, resolving } = useActiveRepoId();
+  const [data, setData] = useState<InsightsPayload | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!repoId) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    fetch(`/api/repo/${encodeURIComponent(repoId)}/insights`)
+      .then(async (res) => {
+        const json = (await res.json()) as InsightsPayload & { message?: string };
+        if (!res.ok) {
+          throw new Error(json.message ?? "Failed to compute insights.");
+        }
+        return json;
+      })
+      .then((json) => {
+        if (!cancelled) setData(json);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : "Failed to load insights."
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [repoId]);
+
+  if (resolving || loading) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-8 font-mono text-mono-sm text-on-surface-variant">
+        Computing repository insights...
+      </div>
+    );
+  }
+
+  if (!repoId) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center text-center p-8 gap-4">
+        <span
+          className="material-symbols-outlined text-headline-lg text-on-surface-variant"
+          aria-hidden="true"
+        >
+          insights
+        </span>
+        <h1 className="font-title text-title-lg text-on-surface">
+          No repository analyzed yet
+        </h1>
+        <p className="font-body text-body-md text-on-surface-variant max-w-md">
+          Analyze a public GitHub repository first to view contributor stats,
+          file churn hotspots, and language breakdowns.
+        </p>
+        <Link
+          href="/"
+          className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change"
+        >
+          Analyze a Repository
+        </Link>
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center text-center p-8 gap-4">
+        <span
+          className="material-symbols-outlined text-headline-lg text-error"
+          aria-hidden="true"
+        >
+          error
+        </span>
+        <h1 className="font-title text-title-lg text-on-surface">
+          Unable to load insights
+        </h1>
+        <p className="font-body text-body-md text-on-surface-variant max-w-md">
+          {error ?? "Repository insights could not be computed."}
+        </p>
+        <Link
+          href="/"
+          className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change"
+        >
+          Return to Landing
+        </Link>
+      </div>
+    );
+  }
+
+  const { repo, hotspots, contributors, commitActivity, languages } = data;
   const maxChurn = Math.max(...hotspots.map((h) => h.churnCommits), 1);
   const maxActivity = Math.max(...commitActivity.map((a) => a.commits), 1);
 
@@ -77,36 +168,42 @@ export function InsightsView({
             </header>
 
             <div className="flex flex-col gap-3">
-              {hotspots.map((file, idx) => {
-                const widthPct = Math.round((file.churnCommits / maxChurn) * 100);
-                return (
-                  <div
-                    key={file.path}
-                    className="p-3.5 rounded-md bg-surface-container border border-outline-variant flex flex-col gap-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-mono-sm text-on-surface truncate">
-                        {file.path}
-                      </span>
-                      <span className="font-mono text-mono-sm text-secondary tabular-nums shrink-0">
-                        {file.churnCommits} commits
-                      </span>
+              {hotspots.length === 0 ? (
+                <p className="font-body text-body-sm text-on-surface-variant">
+                  No file churn data available.
+                </p>
+              ) : (
+                hotspots.map((file, idx) => {
+                  const widthPct = Math.round((file.churnCommits / maxChurn) * 100);
+                  return (
+                    <div
+                      key={file.path}
+                      className="p-3.5 rounded-md bg-surface-container border border-outline-variant flex flex-col gap-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-mono-sm text-on-surface truncate">
+                          {file.path}
+                        </span>
+                        <span className="font-mono text-mono-sm text-secondary tabular-nums shrink-0">
+                          {file.churnCommits} commits
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${
+                            idx < 2 ? "bg-electric-violet" : "bg-secondary"
+                          }`}
+                          style={{ width: `${widthPct}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${
-                          idx < 2 ? "bg-electric-violet" : "bg-secondary"
-                        }`}
-                        style={{ width: `${widthPct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </GlassPanel>
 
-          {/* Bento 2: Weekly Commit Velocity (6 cols) */}
+          {/* Bento 2: Commit Cadence (6 cols) */}
           <GlassPanel className="md:col-span-6 h-full p-6 flex flex-col justify-between gap-5">
             <header className="flex items-center justify-between gap-3">
               <div>
@@ -123,14 +220,14 @@ export function InsightsView({
             </header>
 
             <div className="grid grid-cols-8 gap-2 items-end h-44 pt-4">
-              {commitActivity.map((point) => {
+              {commitActivity.map((point, idx) => {
                 const heightPct = Math.max(
                   Math.round((point.commits / maxActivity) * 100),
                   8
                 );
                 return (
                   <div
-                    key={point.label}
+                    key={`${point.label}-${idx}`}
                     className="h-full flex flex-col items-center justify-end gap-2"
                   >
                     <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
@@ -182,7 +279,7 @@ export function InsightsView({
                 </p>
               </div>
               <Link
-                href="/modules"
+                href={`/modules?id=${encodeURIComponent(repoId)}`}
                 className="font-mono text-mono-sm text-secondary hover:underline"
               >
                 Inspect module graph →

@@ -20,6 +20,8 @@ interface CommandPaletteProps {
   onClose: () => void;
   /** Optional active repository summary for context. */
   repo?: RepoSummary;
+  /** Optional active repository cache ID to preserve across routes. */
+  repoId?: string | null;
   /** Optional modules list for quick navigation. */
   modules?: Module[];
 }
@@ -81,6 +83,7 @@ export function CommandPalette({
   isOpen,
   onClose,
   repo,
+  repoId,
   modules = [],
 }: CommandPaletteProps) {
   const router = useRouter();
@@ -88,14 +91,23 @@ export function CommandPalette({
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const items = useMemo<CommandItem[]>(() => {
+    const idParam = repoId ? `id=${encodeURIComponent(repoId)}` : "";
+    const withId = (href: string) => {
+      if (!idParam || href === "/" || href === "/analyze") return href;
+      return `${href}?${idParam}`;
+    };
+    const baseWithId = BASE_COMMANDS.map((cmd) => ({
+      ...cmd,
+      href: withId(cmd.href),
+    }));
     const moduleItems: CommandItem[] = modules.map((mod) => ({
       id: `mod-${mod.id}`,
       label: `${mod.name} — ${mod.path}`,
       category: "Module",
-      href: `/modules?selected=${encodeURIComponent(mod.id)}`,
+      href: `/modules?${idParam ? `${idParam}&` : ""}selected=${encodeURIComponent(mod.id)}`,
       icon: "folder_code",
     }));
-    const all = [...BASE_COMMANDS, ...moduleItems];
+    const all = [...baseWithId, ...moduleItems];
     const q = query.trim().toLowerCase();
     if (!q) return all;
     return all.filter(
