@@ -1,0 +1,580 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Explorer Dashboard — Git History Explorer</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'electric-violet': '#8B5CF6',
+        'primary': '#7C3AED',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#2E1065',
+        'on-primary-container': '#E9DDFF',
+        'secondary': '#22D3EE',
+        'on-secondary': '#042F38',
+        'secondary-container': '#0E3A47',
+        'on-secondary-container': '#A5F3FC',
+        'tertiary': '#FFB869',
+        'on-tertiary': '#482900',
+        'success': '#34D399',
+        'on-success': '#022C22',
+        'warning': '#FBBF24',
+        'on-warning': '#451A03',
+        'error': '#F87171',
+        'on-error': '#450A0A',
+        'error-container': '#4C0519',
+        'on-error-container': '#FECDD3',
+        'background': '#0A0A0F',
+        'on-background': '#F4F4F8',
+        'surface': '#0E0E15',
+        'surface-container-lowest': '#0A0A0F',
+        'surface-container-low': '#12121C',
+        'surface-container': '#161622',
+        'surface-container-high': '#1E1E2E',
+        'surface-container-highest': '#27273A',
+        'on-surface': '#F4F4F8',
+        'on-surface-variant': '#A1A1B5',
+        'outline': '#6E6E85',
+        'outline-variant': '#262638',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @keyframes galaxy-revolve-cw {
+      from { transform: rotate(0deg) scale(1.08); }
+      to { transform: rotate(360deg) scale(1.08); }
+    }
+    @keyframes galaxy-revolve-ccw {
+      from { transform: rotate(360deg) scale(1.12); }
+      to { transform: rotate(0deg) scale(1.12); }
+    }
+    @keyframes galaxy-stars {
+      0% { transform: perspective(600px) rotateX(18deg) translateY(0px); opacity: 0.45; }
+      50% { opacity: 0.7; }
+      100% { transform: perspective(600px) rotateX(18deg) translateY(-32px); opacity: 0.45; }
+    }
+    .galaxy-orbit-cw { animation: galaxy-revolve-cw 28s linear infinite; will-change: transform; }
+    .galaxy-orbit-ccw { animation: galaxy-revolve-ccw 36s linear infinite; will-change: transform; }
+    .galaxy-field { animation: galaxy-stars 18s ease-in-out infinite alternate; will-change: transform, opacity; }
+    @media (prefers-reduced-motion: reduce) {
+      .galaxy-orbit-cw, .galaxy-orbit-ccw, .galaxy-field { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body antialiased">
+  <div class="relative min-h-[1024px] flex flex-col lg:flex-row bg-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 3D Galaxy Continuously Revolving Background Layer -->
+    <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+      <div class="galaxy-orbit-cw absolute -inset-32">
+        <div class="absolute top-0 left-0 w-[640px] h-[640px] rounded-full opacity-45" style="background: radial-gradient(circle, rgba(139,92,246,0.42) 0%, rgba(139,92,246,0) 70%); filter: blur(80px);"></div>
+        <div class="absolute bottom-0 right-0 w-[600px] h-[600px] rounded-full opacity-40" style="background: radial-gradient(circle, rgba(34,211,238,0.36) 0%, rgba(34,211,238,0) 70%); filter: blur(85px);"></div>
+      </div>
+      <div class="galaxy-orbit-ccw absolute -inset-32">
+        <div class="absolute top-0 right-0 w-[560px] h-[560px] rounded-full opacity-32" style="background: radial-gradient(circle, rgba(236,72,153,0.32) 0%, rgba(79,70,229,0.22) 48%, rgba(10,10,15,0) 72%); filter: blur(90px);"></div>
+        <div class="absolute bottom-0 left-0 w-[580px] h-[580px] rounded-full opacity-38" style="background: radial-gradient(circle, rgba(79,70,229,0.36) 0%, rgba(34,211,238,0.16) 45%, rgba(10,10,15,0) 72%); filter: blur(90px);"></div>
+      </div>
+      <div class="galaxy-field absolute inset-0" style="background-image: radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px); background-size: 24px 24px; mask-image: radial-gradient(ellipse at center, black 35%, transparent 85%); -webkit-mask-image: radial-gradient(ellipse at center, black 35%, transparent 85%);"></div>
+    </div>
+
+    <!-- Shared Left Sidebar -->
+    <aside class="relative z-10 w-full lg:w-60 shrink-0 border-b lg:border-b-0 lg:border-r border-outline-variant bg-surface-container-low/80 backdrop-blur-md p-4 flex flex-col justify-between gap-6 lg:min-h-[1024px]" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="flex flex-col gap-5">
+        <!-- Brand -->
+        <a href="../landing/Landing.html" class="inline-flex items-center gap-2.5 px-2 py-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet">
+          <span class="w-8 h-8 rounded-md bg-primary-container border border-electric-violet/50 flex items-center justify-center text-on-primary-container">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_tree</span>
+          </span>
+          <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Git Explorer</span>
+        </a>
+
+        <!-- Active Repo Pill -->
+        <div class="p-3 rounded-md bg-surface-container border border-outline-variant flex flex-col gap-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-mono-sm text-on-surface truncate" data-design-text-token="mono-sm">vercel/next.js</span>
+            <span class="w-2 h-2 rounded-full bg-success shrink-0"></span>
+          </div>
+          <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">canary • 24.8k commits</span>
+        </div>
+
+        <!-- Cmd+K Trigger -->
+        <button id="open-cmdk-btn" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-md bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-electric-violet transition-colors duration-state-change">
+          <span class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">search</span>
+            <span class="font-body text-body-sm" data-design-text-token="body-sm">Command</span>
+          </span>
+          <kbd class="px-1.5 py-0.5 rounded-sm bg-surface-container-high border border-outline-variant font-mono text-mono-sm text-on-surface-variant">⌘K</kbd>
+        </button>
+
+        <!-- Primary Navigation Tabs -->
+        <nav aria-label="Workspace views" class="flex flex-row lg:flex-col gap-1.5 overflow-x-auto">
+          <a href="../explorer-dashboard/ExplorerDashboard.html" aria-current="page" class="flex items-center gap-2.5 px-3 py-2.5 rounded-md bg-primary-container border border-electric-violet/60 text-on-primary-container font-label text-label-lg shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">commit</span>
+            <span data-design-text-token="label-lg">Graph</span>
+          </a>
+          <a href="../module-map/ModuleMap.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-md border border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label text-label-lg transition-colors duration-state-change shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">hub</span>
+            <span data-design-text-token="label-lg">Modules</span>
+          </a>
+          <a href="../ask-repo/AskRepo.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-md border border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label text-label-lg transition-colors duration-state-change shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">auto_awesome</span>
+            <span data-design-text-token="label-lg">Ask</span>
+          </a>
+          <a href="../insights/Insights.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-md border border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label text-label-lg transition-colors duration-state-change shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">insights</span>
+            <span data-design-text-token="label-lg">Insights</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="hidden lg:flex flex-col gap-2 pt-4 border-t border-outline-variant">
+        <a href="../landing/Landing.html" class="flex items-center gap-2 px-3 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-body text-body-sm transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">swap_horiz</span>
+          <span data-design-text-token="body-sm">Switch repository</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Centre: Interactive Commit Graph -->
+    <main class="flex-1 flex flex-col min-w-0">
+      <!-- Top Filter Bar (Branch, Author, Date) -->
+      <header class="px-gutter-lg py-gutter-md border-b border-outline-variant bg-surface/80 backdrop-blur-md flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="font-headline text-headline-md text-on-surface mr-2" data-design-text-token="headline-md">Commit Graph</h1>
+          <button type="button" data-branch="all" class="branch-filter px-3 py-1 rounded-full bg-primary-container border border-electric-violet/60 text-on-primary-container font-mono text-mono-sm">All branches</button>
+          <button type="button" data-branch="canary" class="branch-filter px-3 py-1 rounded-full bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface font-mono text-mono-sm">canary</button>
+          <button type="button" data-branch="feat/turbopack-cache" class="branch-filter px-3 py-1 rounded-full bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface font-mono text-mono-sm">feat/turbopack-cache</button>
+          <select aria-label="Filter by author" class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant text-on-surface-variant font-mono text-mono-sm focus:border-electric-violet focus:ring-0">
+            <option>Author: All</option>
+            <option>Tim Neutkens</option>
+            <option>Tobias Koppers</option>
+            <option>Shu Ding</option>
+          </select>
+          <select aria-label="Filter by date range" class="px-3 py-1 rounded-full bg-surface-container border border-outline-variant text-on-surface-variant font-mono text-mono-sm focus:border-electric-violet focus:ring-0">
+            <option>Date: Last 7 days</option>
+            <option>Last 30 days</option>
+            <option>Last 90 days</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="toggle-empty-btn" type="button" class="px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface-variant hover:text-on-surface hover:border-electric-violet transition-colors duration-state-change">
+            Preview empty state
+          </button>
+        </div>
+      </header>
+
+      <!-- Graph Canvas -->
+      <div id="graph-container" class="flex-1 p-gutter-lg flex flex-col gap-2 overflow-y-auto">
+        <!-- Commit Row 1 (Merge Commit, Selected, with Sitting Commit Cat) -->
+        <button type="button" data-commit="a4f9c2e" class="commit-row relative w-full text-left p-3.5 rounded-lg bg-surface-container-high border border-electric-violet flex items-center gap-4 transition-colors duration-state-change">
+          <!-- Branch Lane SVG + Sitting Commit Cat -->
+          <div class="relative w-20 h-12 shrink-0 flex items-center">
+            <svg class="w-20 h-10" viewBox="0 0 80 40" fill="none" aria-hidden="true">
+              <line x1="20" y1="0" x2="20" y2="40" stroke="#8B5CF6" stroke-width="2.5"></line>
+              <path d="M50 40 C 50 22, 20 28, 20 20" stroke="#22D3EE" stroke-width="2"></path>
+              <circle cx="20" cy="20" r="7" fill="#0A0A0F" stroke="#8B5CF6" stroke-width="3"></circle>
+              <circle cx="20" cy="20" r="2.5" fill="#22D3EE"></circle>
+            </svg>
+            <!-- Small Sitting Commit Cat perched on selected commit node -->
+            <svg class="pointer-events-none absolute -top-2 left-1" width="30" height="28" viewBox="0 0 36 34" fill="none" aria-hidden="true">
+              <path d="M6 26 C 2 22, 3 15, 7 12" stroke="#8B5CF6" stroke-width="2" stroke-linecap="round"></path>
+              <circle cx="7" cy="12" r="1.8" fill="#22D3EE"></circle>
+              <ellipse cx="18" cy="23" rx="7" ry="6" fill="#8B5CF6"></ellipse>
+              <path d="M12 13 L10 5 L17 10 Z" fill="#8B5CF6"></path>
+              <path d="M24 13 L26 5 L19 10 Z" fill="#8B5CF6"></path>
+              <circle cx="18" cy="14" r="6.5" fill="#8B5CF6"></circle>
+              <circle cx="15.5" cy="13.5" r="1.5" fill="#22D3EE"></circle>
+              <circle cx="20.5" cy="13.5" r="1.5" fill="#22D3EE"></circle>
+            </svg>
+          </div>
+          <div class="flex-1 min-w-0 flex flex-col gap-1">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-sm bg-primary-container border border-electric-violet/40 font-mono text-mono-sm text-on-primary-container" data-design-text-token="mono-sm">a4f9c2e</span>
+              <span class="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-mono text-mono-sm" data-design-text-token="mono-sm">Merge PR #71402</span>
+              <span class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">turbopack: enable persistent disk cache v2</span>
+            </div>
+            <div class="flex items-center gap-4 font-body text-body-sm text-on-surface-variant">
+              <span>Tim Neutkens</span>
+              <span class="font-mono text-mono-sm tabular-nums">2h ago</span>
+              <span class="font-mono text-mono-sm text-success tabular-nums">+142</span>
+              <span class="font-mono text-mono-sm text-error tabular-nums">-28</span>
+            </div>
+          </div>
+        </button>
+
+        <!-- Commit Row 2 -->
+        <button type="button" data-commit="8c1d4b9" class="commit-row w-full text-left p-3.5 rounded-lg bg-surface-container-low/80 border border-outline-variant hover:border-electric-violet flex items-center gap-4 transition-colors duration-state-change">
+          <svg class="w-20 h-10 shrink-0" viewBox="0 0 80 40" fill="none" aria-hidden="true">
+            <line x1="20" y1="0" x2="20" y2="40" stroke="#8B5CF6" stroke-width="2.5"></line>
+            <line x1="50" y1="0" x2="50" y2="40" stroke="#22D3EE" stroke-width="2"></line>
+            <circle cx="50" cy="20" r="5.5" fill="#22D3EE"></circle>
+          </svg>
+          <div class="flex-1 min-w-0 flex flex-col gap-1">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-sm bg-secondary-container border border-secondary/40 font-mono text-mono-sm text-on-secondary-container" data-design-text-token="mono-sm">8c1d4b9</span>
+              <span class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">cache: serialize incremental module graph chunks</span>
+            </div>
+            <div class="flex items-center gap-4 font-body text-body-sm text-on-surface-variant">
+              <span>Tobias Koppers</span>
+              <span class="font-mono text-mono-sm tabular-nums">5h ago</span>
+              <span class="font-mono text-mono-sm text-success tabular-nums">+318</span>
+              <span class="font-mono text-mono-sm text-error tabular-nums">-44</span>
+            </div>
+          </div>
+        </button>
+
+        <!-- Commit Row 3 -->
+        <button type="button" data-commit="3e7a910" class="commit-row w-full text-left p-3.5 rounded-lg bg-surface-container-low/80 border border-outline-variant hover:border-electric-violet flex items-center gap-4 transition-colors duration-state-change">
+          <svg class="w-20 h-10 shrink-0" viewBox="0 0 80 40" fill="none" aria-hidden="true">
+            <line x1="20" y1="0" x2="20" y2="40" stroke="#8B5CF6" stroke-width="2.5"></line>
+            <line x1="50" y1="0" x2="50" y2="40" stroke="#22D3EE" stroke-width="2"></line>
+            <path d="M20 20 C 35 20, 68 20, 68 40" stroke="#FFB869" stroke-width="2"></path>
+            <circle cx="20" cy="20" r="5.5" fill="#8B5CF6"></circle>
+          </svg>
+          <div class="flex-1 min-w-0 flex flex-col gap-1">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-sm bg-primary-container border border-electric-violet/40 font-mono text-mono-sm text-on-primary-container" data-design-text-token="mono-sm">3e7a910</span>
+              <span class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">router: preserve scroll restoration across parallel routes</span>
+            </div>
+            <div class="flex items-center gap-4 font-body text-body-sm text-on-surface-variant">
+              <span>Shu Ding</span>
+              <span class="font-mono text-mono-sm tabular-nums">1d ago</span>
+              <span class="font-mono text-mono-sm text-success tabular-nums">+64</span>
+              <span class="font-mono text-mono-sm text-error tabular-nums">-19</span>
+            </div>
+          </div>
+        </button>
+
+        <!-- Commit Row 4 -->
+        <button type="button" data-commit="f12b08d" class="commit-row w-full text-left p-3.5 rounded-lg bg-surface-container-low/80 border border-outline-variant hover:border-electric-violet flex items-center gap-4 transition-colors duration-state-change">
+          <svg class="w-20 h-10 shrink-0" viewBox="0 0 80 40" fill="none" aria-hidden="true">
+            <line x1="20" y1="0" x2="20" y2="40" stroke="#8B5CF6" stroke-width="2.5"></line>
+            <line x1="50" y1="0" x2="50" y2="40" stroke="#22D3EE" stroke-width="2"></line>
+            <line x1="68" y1="0" x2="68" y2="40" stroke="#FFB869" stroke-width="2"></line>
+            <circle cx="68" cy="20" r="5.5" fill="#FFB869"></circle>
+          </svg>
+          <div class="flex-1 min-w-0 flex flex-col gap-1">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-sm bg-surface-container-high border border-outline-variant font-mono text-mono-sm text-tertiary" data-design-text-token="mono-sm">f12b08d</span>
+              <span class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">rsc: guard hydration mismatch on streaming suspense boundary</span>
+            </div>
+            <div class="flex items-center gap-4 font-body text-body-sm text-on-surface-variant">
+              <span>Jiachi Liu</span>
+              <span class="font-mono text-mono-sm tabular-nums">2d ago</span>
+              <span class="font-mono text-mono-sm text-success tabular-nums">+91</span>
+              <span class="font-mono text-mono-sm text-error tabular-nums">-37</span>
+            </div>
+          </div>
+        </button>
+
+        <!-- Commit Row 5 -->
+        <button type="button" data-commit="7d04e55" class="commit-row w-full text-left p-3.5 rounded-lg bg-surface-container-low/80 border border-outline-variant hover:border-electric-violet flex items-center gap-4 transition-colors duration-state-change">
+          <svg class="w-20 h-10 shrink-0" viewBox="0 0 80 40" fill="none" aria-hidden="true">
+            <line x1="20" y1="0" x2="20" y2="40" stroke="#8B5CF6" stroke-width="2.5"></line>
+            <circle cx="20" cy="20" r="5.5" fill="#8B5CF6"></circle>
+          </svg>
+          <div class="flex-1 min-w-0 flex flex-col gap-1">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span class="px-2 py-0.5 rounded-sm bg-primary-container border border-electric-violet/40 font-mono text-mono-sm text-on-primary-container" data-design-text-token="mono-sm">7d04e55</span>
+              <span class="font-title text-title-md text-on-surface truncate" data-design-text-token="title-md">server-actions: validate origin header against forwarded host</span>
+            </div>
+            <div class="flex items-center gap-4 font-body text-body-sm text-on-surface-variant">
+              <span>Wyatt Johnson</span>
+              <span class="font-mono text-mono-sm tabular-nums">3d ago</span>
+              <span class="font-mono text-mono-sm text-success tabular-nums">+47</span>
+              <span class="font-mono text-mono-sm text-error tabular-nums">-12</span>
+            </div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Empty Filter State (Hidden by default) -->
+      <div id="empty-graph-state" class="hidden flex-1 items-center justify-center p-gutter-xl">
+        <div class="max-w-md p-8 rounded-lg bg-surface-container-low/80 border border-outline-variant text-center flex flex-col items-center gap-4">
+          <!-- Sleeping Commit Cat -->
+          <svg width="72" height="52" viewBox="0 0 72 52" fill="none" aria-hidden="true">
+            <path d="M56 38 C 64 36, 66 24, 58 18 M62 28 C 68 26, 69 20, 65 15" stroke="#8B5CF6" stroke-width="2" stroke-linecap="round"></path>
+            <circle cx="58" cy="18" r="2.2" fill="#22D3EE"></circle>
+            <circle cx="65" cy="15" r="1.8" fill="#22D3EE"></circle>
+            <ellipse cx="36" cy="36" rx="22" ry="11" fill="#8B5CF6"></ellipse>
+            <path d="M18 24 L16 12 L25 18 Z" fill="#8B5CF6"></path>
+            <path d="M33 24 L35 12 L26 18 Z" fill="#8B5CF6"></path>
+            <circle cx="25.5" cy="25" r="10" fill="#8B5CF6"></circle>
+            <path d="M20 25 Q22.5 27.5 25 25" stroke="#22D3EE" stroke-width="1.8" stroke-linecap="round"></path>
+            <path d="M27 25 Q29.5 27.5 32 25" stroke="#22D3EE" stroke-width="1.8" stroke-linecap="round"></path>
+            <text x="44" y="16" fill="#22D3EE" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600">z</text>
+            <text x="51" y="10" fill="#22D3EE" font-family="JetBrains Mono, monospace" font-size="9" font-weight="600">z</text>
+          </svg>
+          <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">No commits match this branch filter</h2>
+          <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+            Try clearing your active branch filter or switching to <span class="font-mono text-mono-sm text-on-surface">All branches</span> to inspect the full DAG.
+          </p>
+          <button id="reset-filter-btn" type="button" class="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Reset Filters</span>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right: Slide-in Commit Detail Panel -->
+    <aside id="commit-detail-panel" class="w-full lg:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-outline-variant bg-surface-container-low/90 backdrop-blur-md p-6 flex flex-col gap-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span id="detail-hash" class="px-2.5 py-1 rounded-sm bg-primary-container border border-electric-violet/50 font-mono text-mono-md text-on-primary-container" data-design-text-token="mono-md">a4f9c2e</span>
+          <span id="detail-branch" class="font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">canary</span>
+        </div>
+        <button type="button" aria-label="Copy commit hash" class="w-8 h-8 rounded-md bg-surface-container border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">content_copy</span>
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <h2 id="detail-title" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">
+          turbopack: enable persistent disk cache v2
+        </h2>
+        <div class="flex items-center gap-3 font-body text-body-sm text-on-surface-variant">
+          <span id="detail-author" class="text-on-surface">Tim Neutkens</span>
+          <span>•</span>
+          <span id="detail-date" class="font-mono text-mono-sm tabular-nums">Dec 7, 2026 • 2h ago</span>
+        </div>
+      </div>
+
+      <!-- AI Explanation Glass Card -->
+      <section class="p-4 rounded-lg bg-surface-container border border-electric-violet/40 flex flex-col gap-2">
+        <header class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-secondary text-title-md" aria-hidden="true">auto_awesome</span>
+          <h3 class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">AI Explanation</h3>
+        </header>
+        <p id="detail-ai" class="font-body text-body-sm text-on-surface-variant text-pretty" data-design-text-token="body-sm">
+          Merges incremental graph serialization into the main canary trunk. Cold dev server restarts now reuse compiled module ASTs from `.next/cache/turbo`, cutting rebuild time by ~42%.
+        </p>
+      </section>
+
+      <!-- Changed Files -->
+      <section class="flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Changed files (4)</h3>
+          <span id="detail-diff-stats" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">+142 / -28</span>
+        </div>
+        <div id="detail-files" class="flex flex-col gap-2">
+          <div class="px-3 py-2 rounded-md bg-surface-container border border-outline-variant flex items-center justify-between gap-2">
+            <span class="font-mono text-mono-sm text-on-surface truncate">crates/turbo-tasks-fs/src/disk.rs</span>
+            <span class="font-mono text-mono-sm text-success tabular-nums shrink-0">+84</span>
+          </div>
+          <div class="px-3 py-2 rounded-md bg-surface-container border border-outline-variant flex items-center justify-between gap-2">
+            <span class="font-mono text-mono-sm text-on-surface truncate">packages/next/src/build/turbo.ts</span>
+            <span class="font-mono text-mono-sm text-success tabular-nums shrink-0">+39</span>
+          </div>
+          <div class="px-3 py-2 rounded-md bg-surface-container border border-outline-variant flex items-center justify-between gap-2">
+            <span class="font-mono text-mono-sm text-on-surface truncate">packages/next/src/server/config.ts</span>
+            <span class="font-mono text-mono-sm text-error tabular-nums shrink-0">-19</span>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Cmd+K Command Palette Modal -->
+    <div id="cmdk-modal" class="hidden fixed inset-0 z-50 bg-background/80 backdrop-blur-md items-start justify-center pt-24 px-4" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div class="w-full max-w-xl rounded-lg bg-surface-container-low border border-outline-variant overflow-hidden">
+        <div class="flex items-center gap-3 px-4 py-3.5 border-b border-outline-variant">
+          <span class="material-symbols-outlined text-on-surface-variant text-title-md" aria-hidden="true">search</span>
+          <input id="cmdk-input" type="text" placeholder="Jump to view, commit hash, or module..." class="flex-1 bg-transparent border-0 text-on-surface font-body text-body-md placeholder:text-on-surface-variant focus:ring-0 focus:outline-none">
+          <button id="close-cmdk-btn" type="button" class="px-2 py-0.5 rounded-sm bg-surface-container-high border border-outline-variant font-mono text-mono-sm text-on-surface-variant">ESC</button>
+        </div>
+        <div class="p-2 flex flex-col gap-1">
+          <a href="../module-map/ModuleMap.html" class="flex items-center justify-between px-3 py-2.5 rounded-md hover:bg-surface-container-high text-on-surface">
+            <span class="font-body text-body-md">Go to Module Map</span>
+            <span class="font-mono text-mono-sm text-on-surface-variant">M</span>
+          </a>
+          <a href="../ask-repo/AskRepo.html" class="flex items-center justify-between px-3 py-2.5 rounded-md hover:bg-surface-container-high text-on-surface">
+            <span class="font-body text-body-md">Go to Ask the Repo</span>
+            <span class="font-mono text-mono-sm text-on-surface-variant">A</span>
+          </a>
+          <a href="../insights/Insights.html" class="flex items-center justify-between px-3 py-2.5 rounded-md hover:bg-surface-container-high text-on-surface">
+            <span class="font-body text-body-md">Go to Insights</span>
+            <span class="font-mono text-mono-sm text-on-surface-variant">I</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      const commits = {
+        'a4f9c2e': {
+          branch: 'canary',
+          title: 'turbopack: enable persistent disk cache v2',
+          author: 'Tim Neutkens',
+          date: 'Dec 7, 2026 • 2h ago',
+          ai: 'Merges incremental graph serialization into the main canary trunk. Cold dev server restarts now reuse compiled module ASTs from .next/cache/turbo, cutting rebuild time by ~42%.',
+          stats: '+142 / -28'
+        },
+        '8c1d4b9': {
+          branch: 'feat/turbopack-cache',
+          title: 'cache: serialize incremental module graph chunks',
+          author: 'Tobias Koppers',
+          date: 'Dec 7, 2026 • 5h ago',
+          ai: 'Introduces binary chunk checksums for module dependency edges so unchanged subgraphs bypass re-parsing.',
+          stats: '+318 / -44'
+        },
+        '3e7a910': {
+          branch: 'canary',
+          title: 'router: preserve scroll restoration across parallel routes',
+          author: 'Shu Ding',
+          date: 'Dec 6, 2026 • 1d ago',
+          ai: 'Stores per-slot scroll offsets in history state so intercepting modals restore exact scroll positions on back navigation.',
+          stats: '+64 / -19'
+        },
+        'f12b08d': {
+          branch: 'fix/rsc-hydration',
+          title: 'rsc: guard hydration mismatch on streaming suspense boundary',
+          author: 'Jiachi Liu',
+          date: 'Dec 5, 2026 • 2d ago',
+          ai: 'Prevents premature client hydration when a streaming Flight chunk flushes out-of-order fallback markers.',
+          stats: '+91 / -37'
+        },
+        '7d04e55': {
+          branch: 'canary',
+          title: 'server-actions: validate origin header against forwarded host',
+          author: 'Wyatt Johnson',
+          date: 'Dec 4, 2026 • 3d ago',
+          ai: 'Hardens CSRF checks for Server Actions behind reverse proxies by comparing x-forwarded-host against allowedOrigins.',
+          stats: '+47 / -12'
+        }
+      };
+
+      const rows = document.querySelectorAll('.commit-row');
+      rows.forEach(function (row) {
+        row.addEventListener('click', function () {
+          const hash = row.getAttribute('data-commit');
+          const data = commits[hash];
+          if (!data) return;
+          rows.forEach(function (r) {
+            r.classList.remove('bg-surface-container-high', 'border-electric-violet');
+            r.classList.add('bg-surface-container-low/80', 'border-outline-variant');
+          });
+          row.classList.remove('bg-surface-container-low/80', 'border-outline-variant');
+          row.classList.add('bg-surface-container-high', 'border-electric-violet');
+
+          document.getElementById('detail-hash').textContent = hash;
+          document.getElementById('detail-branch').textContent = data.branch;
+          document.getElementById('detail-title').textContent = data.title;
+          document.getElementById('detail-author').textContent = data.author;
+          document.getElementById('detail-date').textContent = data.date;
+          document.getElementById('detail-ai').textContent = data.ai;
+          document.getElementById('detail-diff-stats').textContent = data.stats;
+        });
+      });
+
+      const toggleEmptyBtn = document.getElementById('toggle-empty-btn');
+      const resetFilterBtn = document.getElementById('reset-filter-btn');
+      const graphContainer = document.getElementById('graph-container');
+      const emptyState = document.getElementById('empty-graph-state');
+
+      function setEmpty(show) {
+        if (show) {
+          graphContainer.classList.add('hidden');
+          emptyState.classList.remove('hidden');
+          emptyState.classList.add('flex');
+          toggleEmptyBtn.textContent = 'Show graph';
+        } else {
+          emptyState.classList.add('hidden');
+          emptyState.classList.remove('flex');
+          graphContainer.classList.remove('hidden');
+          toggleEmptyBtn.textContent = 'Preview empty state';
+        }
+      }
+      toggleEmptyBtn.addEventListener('click', function () {
+        setEmpty(emptyState.classList.contains('hidden'));
+      });
+      resetFilterBtn.addEventListener('click', function () {
+        setEmpty(false);
+      });
+
+      const cmdkModal = document.getElementById('cmdk-modal');
+      const openCmdkBtn = document.getElementById('open-cmdk-btn');
+      const closeCmdkBtn = document.getElementById('close-cmdk-btn');
+      const cmdkInput = document.getElementById('cmdk-input');
+      function openCmdk() { cmdkModal.classList.remove('hidden'); cmdkModal.classList.add('flex'); cmdkInput.focus(); }
+      function closeCmdk() { cmdkModal.classList.add('hidden'); cmdkModal.classList.remove('flex'); }
+      openCmdkBtn.addEventListener('click', openCmdk);
+      closeCmdkBtn.addEventListener('click', closeCmdk);
+      cmdkModal.addEventListener('click', function (e) { if (e.target === cmdkModal) closeCmdk(); });
+      document.addEventListener('keydown', function (e) {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          if (cmdkModal.classList.contains('hidden')) openCmdk(); else closeCmdk();
+        } else if (e.key === 'Escape' && !cmdkModal.classList.contains('hidden')) closeCmdk();
+      });
+    })();
+  </script>
+
+
+</body></html>

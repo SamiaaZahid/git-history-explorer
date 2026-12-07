@@ -1,0 +1,386 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Git History Explorer — Understand Any Repository</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'electric-violet': '#8B5CF6',
+        'primary': '#7C3AED',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#2E1065',
+        'on-primary-container': '#E9DDFF',
+        'secondary': '#22D3EE',
+        'on-secondary': '#042F38',
+        'secondary-container': '#0E3A47',
+        'on-secondary-container': '#A5F3FC',
+        'tertiary': '#FFB869',
+        'on-tertiary': '#482900',
+        'success': '#34D399',
+        'on-success': '#022C22',
+        'warning': '#FBBF24',
+        'on-warning': '#451A03',
+        'error': '#F87171',
+        'on-error': '#450A0A',
+        'error-container': '#4C0519',
+        'on-error-container': '#FECDD3',
+        'background': '#0A0A0F',
+        'on-background': '#F4F4F8',
+        'surface': '#0E0E15',
+        'surface-container-lowest': '#0A0A0F',
+        'surface-container-low': '#12121C',
+        'surface-container': '#161622',
+        'surface-container-high': '#1E1E2E',
+        'surface-container-highest': '#27273A',
+        'on-surface': '#F4F4F8',
+        'on-surface-variant': '#A1A1B5',
+        'outline': '#6E6E85',
+        'outline-variant': '#262638',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @keyframes glow-orbit {
+      0%, 100% { opacity: 0.55; transform: scale(1); }
+      50% { opacity: 0.9; transform: scale(1.005); }
+    }
+    @keyframes graph-drift {
+      0% { stroke-dashoffset: 0; }
+      100% { stroke-dashoffset: -120; }
+    }
+    @keyframes node-pulse {
+      0%, 100% { opacity: 0.28; }
+      50% { opacity: 0.72; }
+    }
+    .animate-glow-border {
+      animation: glow-orbit 4s ease-in-out infinite;
+    }
+    .animate-graph-line {
+      stroke-dasharray: 8 12;
+      animation: graph-drift 18s linear infinite;
+    }
+    .animate-node-pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: node-pulse 5s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="relative min-h-[1024px] flex flex-col overflow-hidden bg-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Faint Animated Commit Graph Background -->
+    <svg class="pointer-events-none absolute inset-0 w-full h-full opacity-30" viewBox="0 0 1440 900" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="lane-violet" x1="0" y1="0" x2="1440" y2="900" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.1"></stop>
+          <stop offset="50%" stop-color="#8B5CF6" stop-opacity="0.5"></stop>
+          <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0.08"></stop>
+        </linearGradient>
+        <linearGradient id="lane-cyan" x1="0" y1="900" x2="1440" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.08"></stop>
+          <stop offset="50%" stop-color="#22D3EE" stop-opacity="0.45"></stop>
+          <stop offset="100%" stop-color="#22D3EE" stop-opacity="0.1"></stop>
+        </linearGradient>
+      </defs>
+      <!-- Main trunk -->
+      <path d="M-40 220 C 260 220, 320 340, 560 340 L 960 340 C 1140 340, 1220 240, 1480 240" stroke="url(#lane-violet)" stroke-width="2" class="animate-graph-line"></path>
+      <!-- Feature branch 1 -->
+      <path d="M220 265 C 320 265, 360 480, 520 480 L 820 480 C 940 480, 1000 340, 1100 340" stroke="url(#lane-cyan)" stroke-width="1.5" class="animate-graph-line"></path>
+      <!-- Feature branch 2 -->
+      <path d="M480 340 C 560 340, 620 630, 780 630 L 1140 630 C 1260 630, 1320 460, 1480 460" stroke="url(#lane-violet)" stroke-width="1.5" class="animate-graph-line"></path>
+      <!-- Commit nodes -->
+      <circle cx="220" cy="265" r="6" fill="#8B5CF6" class="animate-node-pulse"></circle>
+      <circle cx="560" cy="340" r="7" fill="#8B5CF6" class="animate-node-pulse"></circle>
+      <circle cx="520" cy="480" r="5" fill="#22D3EE" class="animate-node-pulse"></circle>
+      <circle cx="820" cy="480" r="5" fill="#22D3EE" class="animate-node-pulse"></circle>
+      <circle cx="1100" cy="340" r="8" fill="#8B5CF6" class="animate-node-pulse"></circle>
+      <circle cx="780" cy="630" r="6" fill="#8B5CF6" class="animate-node-pulse"></circle>
+      <circle cx="1140" cy="630" r="6" fill="#22D3EE" class="animate-node-pulse"></circle>
+    </svg>
+
+    <!-- Top Navigation -->
+    <header class="relative z-10 w-full max-w-6xl mx-auto px-gutter-lg lg:px-page-margin py-gutter-lg flex items-center justify-between">
+      <a href="Landing.html" class="inline-flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet rounded-md">
+        <span class="w-9 h-9 rounded-md bg-primary-container border border-electric-violet/50 flex items-center justify-center text-on-primary-container">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_tree</span>
+        </span>
+        <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Git History Explorer</span>
+      </a>
+
+      <div class="flex items-center gap-3">
+        <button id="open-cmdk-btn" type="button" class="inline-flex items-center gap-3 px-3.5 py-2 rounded-md bg-surface-container-low/80 backdrop-blur-md border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-electric-violet transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">search</span>
+          <span class="font-body text-body-sm" data-design-text-token="body-sm">Jump to repo or command</span>
+          <kbd class="px-1.5 py-0.5 rounded-sm bg-surface-container-high border border-outline-variant font-mono text-mono-sm text-on-surface-variant">⌘K</kbd>
+        </button>
+        <a href="../explorer-dashboard/ExplorerDashboard.html" class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-md bg-surface-container/80 backdrop-blur-md border border-outline-variant text-on-surface font-label text-label-lg hover:border-electric-violet transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Open Demo</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Hero Content -->
+    <main class="relative z-10 flex-1 flex flex-col items-center justify-center px-gutter-lg py-section max-w-4xl mx-auto w-full text-center gap-gutter-xl">
+      <div class="flex flex-col items-center gap-gutter-md">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-low/90 backdrop-blur-md border border-outline-variant">
+          <span class="w-2 h-2 rounded-full bg-secondary"></span>
+          <span class="font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">v2.4 • Interactive Commit &amp; Module Intelligence</span>
+        </div>
+
+        <h1 class="font-display text-display-lg-mobile md:text-display-lg text-on-surface text-balance max-w-3xl" data-design-text-token="display-lg">
+          Decode any GitHub repository in minutes, not weeks.
+        </h1>
+
+        <p class="font-body text-body-md text-on-surface-variant text-pretty max-w-xl" data-design-text-token="body-md">
+          Paste a repository URL to map commit lineages, inspect module dependencies, and ask questions backed by clickable commit-hash citations.
+        </p>
+      </div>
+
+      <!-- Animated Glowing Border URL Input -->
+      <form id="repo-form" class="w-full max-w-2xl flex flex-col gap-3" novalidate>
+        <div class="relative p-px rounded-lg">
+          <div class="pointer-events-none absolute inset-0 rounded-lg bg-gradient-to-r from-electric-violet via-secondary to-electric-violet animate-glow-border" aria-hidden="true"></div>
+          <div class="relative flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-lg bg-surface-container-low/95 backdrop-blur-md">
+            <div class="relative flex-1 flex items-center">
+              <span class="material-symbols-outlined absolute left-3.5 text-on-surface-variant text-title-md pointer-events-none" aria-hidden="true">link</span>
+              <input id="repo-url-input" type="url" value="https://github.com/vercel/next.js" placeholder="https://github.com/owner/repository" aria-label="GitHub repository URL" class="w-full pl-11 pr-3 py-3 rounded-md bg-transparent border-0 text-on-surface font-mono text-mono-md placeholder:text-on-surface-variant focus:ring-0 focus:outline-none">
+            </div>
+            <!-- COMPONENT: button-with-icon -->
+            <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="submit" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet transition-colors duration-state-change ease-state-change shrink-0">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">bolt</span>
+              <span data-design-text-token="label-lg">Explore Repository</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline Error & Helper Row -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <p id="url-error" class="hidden items-center gap-1.5 font-body text-body-sm text-error" role="alert">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">error</span>
+            <span data-design-text-token="body-sm">Enter a valid GitHub URL like https://github.com/owner/repo</span>
+          </p>
+          <p id="url-hint" class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+            Supports public GitHub repositories and <span class="font-mono text-mono-sm text-on-surface">owner/repo</span> shorthand.
+          </p>
+          <button id="toggle-error-demo" type="button" class="font-mono text-mono-sm text-on-surface-variant hover:text-secondary transition-colors duration-state-change">
+            Preview error state
+          </button>
+        </div>
+      </form>
+
+      <!-- Sample Repositories -->
+      <section class="w-full max-w-3xl flex flex-col gap-3 text-left">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Popular repositories to inspect</h2>
+          <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">Instant cached index</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+          <!-- COMPONENT: card-interactive -->
+          <a href="../loading/Loading.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full p-5 rounded-lg bg-surface-container-low/80 backdrop-blur-md border border-outline-variant hover:border-electric-violet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet transition-colors duration-state-change flex flex-col justify-between gap-3">
+            <header class="flex items-center justify-between gap-2">
+              <h3 class="font-mono text-mono-md text-on-surface" data-design-text-token="mono-md">vercel/next.js</h3>
+              <span class="font-mono text-mono-sm text-secondary tabular-nums" data-design-text-token="mono-sm">24.8k</span>
+            </header>
+            <div>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+                App Router, Turbopack compiler, and server runtime modules.
+              </p>
+            </div>
+          </a>
+
+          <a href="../loading/Loading.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full p-5 rounded-lg bg-surface-container-low/80 backdrop-blur-md border border-outline-variant hover:border-electric-violet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet transition-colors duration-state-change flex flex-col justify-between gap-3">
+            <header class="flex items-center justify-between gap-2">
+              <h3 class="font-mono text-mono-md text-on-surface" data-design-text-token="mono-md">facebook/react</h3>
+              <span class="font-mono text-mono-sm text-secondary tabular-nums" data-design-text-token="mono-sm">17.2k</span>
+            </header>
+            <div>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+                Fiber reconciler, scheduler lanes, and React Compiler.
+              </p>
+            </div>
+          </a>
+
+          <a href="../loading/Loading.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full p-5 rounded-lg bg-surface-container-low/80 backdrop-blur-md border border-outline-variant hover:border-electric-violet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet transition-colors duration-state-change flex flex-col justify-between gap-3">
+            <header class="flex items-center justify-between gap-2">
+              <h3 class="font-mono text-mono-md text-on-surface" data-design-text-token="mono-md">astral-sh/ruff</h3>
+              <span class="font-mono text-mono-sm text-secondary tabular-nums" data-design-text-token="mono-sm">9.4k</span>
+            </header>
+            <div>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+                Rust AST parser, semantic rules engine, and CLI runner.
+              </p>
+            </div>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <!-- Cmd+K Command Palette Modal -->
+    <div id="cmdk-modal" class="hidden fixed inset-0 z-50 bg-background/80 backdrop-blur-md items-start justify-center pt-24 px-4" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div class="w-full max-w-xl rounded-lg bg-surface-container-low border border-outline-variant overflow-hidden">
+        <div class="flex items-center gap-3 px-4 py-3.5 border-b border-outline-variant">
+          <span class="material-symbols-outlined text-on-surface-variant text-title-md" aria-hidden="true">search</span>
+          <input id="cmdk-input" type="text" placeholder="Type a command, repository, or view..." class="flex-1 bg-transparent border-0 text-on-surface font-body text-body-md placeholder:text-on-surface-variant focus:ring-0 focus:outline-none">
+          <button id="close-cmdk-btn" type="button" class="px-2 py-0.5 rounded-sm bg-surface-container-high border border-outline-variant font-mono text-mono-sm text-on-surface-variant hover:text-on-surface">ESC</button>
+        </div>
+        <div class="p-2 flex flex-col gap-1 max-h-80 overflow-y-auto">
+          <span class="px-3 py-1.5 font-label text-label-sm text-on-surface-variant">Views</span>
+          <a href="../explorer-dashboard/ExplorerDashboard.html" class="flex items-center justify-between px-3 py-2.5 rounded-md hover:bg-surface-container-high text-on-surface transition-colors duration-state-change">
+            <span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-secondary text-title-md" aria-hidden="true">commit</span><span class="font-body text-body-md">Explorer Dashboard — Commit Graph</span></span>
+            <span class="font-mono text-mono-sm text-on-surface-variant">G</span>
+          </a>
+          <a href="../module-map/ModuleMap.html" class="flex items-center justify-between px-3 py-2.5 rounded-md hover:bg-surface-container-high text-on-surface transition-colors duration-state-change">
+            <span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-secondary text-title-md" aria-hidden="true">hub</span><span class="font-body text-body-md">Module Map — Dependency Graph</span></span>
+            <span class="font-mono text-mono-sm text-on-surface-variant">M</span>
+          </a>
+          <a href="../ask-repo/AskRepo.html" class="flex items-center justify-between px-3 py-2.5 rounded-md hover:bg-surface-container-high text-on-surface transition-colors duration-state-change">
+            <span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-secondary text-title-md" aria-hidden="true">auto_awesome</span><span class="font-body text-body-md">Ask the Repo — AI Chat</span></span>
+            <span class="font-mono text-mono-sm text-on-surface-variant">A</span>
+          </a>
+          <a href="../insights/Insights.html" class="flex items-center justify-between px-3 py-2.5 rounded-md hover:bg-surface-container-high text-on-surface transition-colors duration-state-change">
+            <span class="flex items-center gap-2.5"><span class="material-symbols-outlined text-secondary text-title-md" aria-hidden="true">insights</span><span class="font-body text-body-md">Insights — Hot Files &amp; Coupling</span></span>
+            <span class="font-mono text-mono-sm text-on-surface-variant">I</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      const form = document.getElementById('repo-form');
+      const input = document.getElementById('repo-url-input');
+      const errorEl = document.getElementById('url-error');
+      const hintEl = document.getElementById('url-hint');
+      const toggleErrorBtn = document.getElementById('toggle-error-demo');
+      const cmdkModal = document.getElementById('cmdk-modal');
+      const openCmdkBtn = document.getElementById('open-cmdk-btn');
+      const closeCmdkBtn = document.getElementById('close-cmdk-btn');
+      const cmdkInput = document.getElementById('cmdk-input');
+
+      function setErrorState(show) {
+        if (show) {
+          errorEl.classList.remove('hidden');
+          errorEl.classList.add('flex');
+          hintEl.classList.add('hidden');
+        } else {
+          errorEl.classList.add('hidden');
+          errorEl.classList.remove('flex');
+          hintEl.classList.remove('hidden');
+        }
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const val = (input.value || '').trim();
+        if (!val || (!val.includes('github.com/') && !val.includes('/'))) {
+          setErrorState(true);
+          return;
+        }
+        setErrorState(false);
+        window.location.href = '../loading/Loading.html';
+      });
+
+      toggleErrorBtn.addEventListener('click', function () {
+        const isHidden = errorEl.classList.contains('hidden');
+        setErrorState(isHidden);
+      });
+
+      function openCmdk() {
+        cmdkModal.classList.remove('hidden');
+        cmdkModal.classList.add('flex');
+        cmdkInput.focus();
+      }
+
+      function closeCmdk() {
+        cmdkModal.classList.add('hidden');
+        cmdkModal.classList.remove('flex');
+      }
+
+      openCmdkBtn.addEventListener('click', openCmdk);
+      closeCmdkBtn.addEventListener('click', closeCmdk);
+      cmdkModal.addEventListener('click', function (e) {
+        if (e.target === cmdkModal) closeCmdk();
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          if (cmdkModal.classList.contains('hidden')) openCmdk();
+          else closeCmdk();
+        } else if (e.key === 'Escape' && !cmdkModal.classList.contains('hidden')) {
+          closeCmdk();
+        }
+      });
+    })();
+  </script>
+
+
+</body></html>

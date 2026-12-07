@@ -1,0 +1,434 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ask the Repo — Git History Explorer</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'electric-violet': '#8B5CF6',
+        'primary': '#7C3AED',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#2E1065',
+        'on-primary-container': '#E9DDFF',
+        'secondary': '#22D3EE',
+        'on-secondary': '#042F38',
+        'secondary-container': '#0E3A47',
+        'on-secondary-container': '#A5F3FC',
+        'tertiary': '#FFB869',
+        'on-tertiary': '#482900',
+        'success': '#34D399',
+        'on-success': '#022C22',
+        'warning': '#FBBF24',
+        'on-warning': '#451A03',
+        'error': '#F87171',
+        'on-error': '#450A0A',
+        'error-container': '#4C0519',
+        'on-error-container': '#FECDD3',
+        'background': '#0A0A0F',
+        'on-background': '#F4F4F8',
+        'surface': '#0E0E15',
+        'surface-container-lowest': '#0A0A0F',
+        'surface-container-low': '#12121C',
+        'surface-container': '#161622',
+        'surface-container-high': '#1E1E2E',
+        'surface-container-highest': '#27273A',
+        'on-surface': '#F4F4F8',
+        'on-surface-variant': '#A1A1B5',
+        'outline': '#6E6E85',
+        'outline-variant': '#262638',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @keyframes galaxy-revolve-cw {
+      from { transform: rotate(0deg) scale(1.08); }
+      to { transform: rotate(360deg) scale(1.08); }
+    }
+    @keyframes galaxy-revolve-ccw {
+      from { transform: rotate(360deg) scale(1.12); }
+      to { transform: rotate(0deg) scale(1.12); }
+    }
+    @keyframes galaxy-stars {
+      0% { transform: perspective(600px) rotateX(18deg) translateY(0px); opacity: 0.45; }
+      50% { opacity: 0.7; }
+      100% { transform: perspective(600px) rotateX(18deg) translateY(-32px); opacity: 0.45; }
+    }
+    .galaxy-orbit-cw { animation: galaxy-revolve-cw 28s linear infinite; will-change: transform; }
+    .galaxy-orbit-ccw { animation: galaxy-revolve-ccw 36s linear infinite; will-change: transform; }
+    .galaxy-field { animation: galaxy-stars 18s ease-in-out infinite alternate; will-change: transform, opacity; }
+    @media (prefers-reduced-motion: reduce) {
+      .galaxy-orbit-cw, .galaxy-orbit-ccw, .galaxy-field { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body antialiased">
+  <div class="relative min-h-[1024px] flex flex-col lg:flex-row bg-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 3D Galaxy Continuously Revolving Background Layer -->
+    <div class="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+      <div class="galaxy-orbit-cw absolute -inset-32">
+        <div class="absolute top-0 left-0 w-[640px] h-[640px] rounded-full opacity-45" style="background: radial-gradient(circle, rgba(139,92,246,0.42) 0%, rgba(139,92,246,0) 70%); filter: blur(80px);"></div>
+        <div class="absolute bottom-0 right-0 w-[600px] h-[600px] rounded-full opacity-40" style="background: radial-gradient(circle, rgba(34,211,238,0.36) 0%, rgba(34,211,238,0) 70%); filter: blur(85px);"></div>
+      </div>
+      <div class="galaxy-orbit-ccw absolute -inset-32">
+        <div class="absolute top-0 right-0 w-[560px] h-[560px] rounded-full opacity-32" style="background: radial-gradient(circle, rgba(236,72,153,0.32) 0%, rgba(79,70,229,0.22) 48%, rgba(10,10,15,0) 72%); filter: blur(90px);"></div>
+        <div class="absolute bottom-0 left-0 w-[580px] h-[580px] rounded-full opacity-38" style="background: radial-gradient(circle, rgba(79,70,229,0.36) 0%, rgba(34,211,238,0.16) 45%, rgba(10,10,15,0) 72%); filter: blur(90px);"></div>
+      </div>
+      <div class="galaxy-field absolute inset-0" style="background-image: radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px); background-size: 24px 24px; mask-image: radial-gradient(ellipse at center, black 35%, transparent 85%); -webkit-mask-image: radial-gradient(ellipse at center, black 35%, transparent 85%);"></div>
+    </div>
+
+    <!-- Shared Left Sidebar -->
+    <aside class="relative z-10 w-full lg:w-60 shrink-0 border-b lg:border-b-0 lg:border-r border-outline-variant bg-surface-container-low/80 backdrop-blur-md p-4 flex flex-col justify-between gap-6 lg:min-h-[1024px]" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="flex flex-col gap-5">
+        <a href="../landing/Landing.html" class="inline-flex items-center gap-2.5 px-2 py-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet">
+          <span class="w-8 h-8 rounded-md bg-primary-container border border-electric-violet/50 flex items-center justify-center text-on-primary-container">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_tree</span>
+          </span>
+          <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Git Explorer</span>
+        </a>
+
+        <div class="p-3 rounded-md bg-surface-container border border-outline-variant flex flex-col gap-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-mono-sm text-on-surface truncate" data-design-text-token="mono-sm">vercel/next.js</span>
+            <span class="w-2 h-2 rounded-full bg-success shrink-0"></span>
+          </div>
+          <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">canary • 24.8k commits</span>
+        </div>
+
+        <button id="open-cmdk-btn" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-md bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-electric-violet transition-colors duration-state-change">
+          <span class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">search</span>
+            <span class="font-body text-body-sm" data-design-text-token="body-sm">Command</span>
+          </span>
+          <kbd class="px-1.5 py-0.5 rounded-sm bg-surface-container-high border border-outline-variant font-mono text-mono-sm text-on-surface-variant">⌘K</kbd>
+        </button>
+
+        <nav aria-label="Workspace views" class="flex flex-row lg:flex-col gap-1.5 overflow-x-auto">
+          <a href="../explorer-dashboard/ExplorerDashboard.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-md border border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label text-label-lg transition-colors duration-state-change shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">commit</span>
+            <span data-design-text-token="label-lg">Graph</span>
+          </a>
+          <a href="../module-map/ModuleMap.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-md border border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label text-label-lg transition-colors duration-state-change shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">hub</span>
+            <span data-design-text-token="label-lg">Modules</span>
+          </a>
+          <a href="../ask-repo/AskRepo.html" aria-current="page" class="flex items-center gap-2.5 px-3 py-2.5 rounded-md bg-primary-container border border-electric-violet/60 text-on-primary-container font-label text-label-lg shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">auto_awesome</span>
+            <span data-design-text-token="label-lg">Ask</span>
+          </a>
+          <a href="../insights/Insights.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-md border border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label text-label-lg transition-colors duration-state-change shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">insights</span>
+            <span data-design-text-token="label-lg">Insights</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="hidden lg:flex flex-col gap-2 pt-4 border-t border-outline-variant">
+        <a href="../landing/Landing.html" class="flex items-center gap-2 px-3 py-2 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-body text-body-sm transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">swap_horiz</span>
+          <span data-design-text-token="body-sm">Switch repository</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Centre: Chat Conversation -->
+    <main class="flex-1 flex flex-col min-w-0">
+      <header class="px-gutter-lg py-gutter-md border-b border-outline-variant bg-surface/80 backdrop-blur-md flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Ask the Repo</h1>
+          <span class="font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">Grounded in 24.8k commits</span>
+        </div>
+        <button id="clear-chat-btn" type="button" class="px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface-variant hover:text-on-surface">
+          New thread
+        </button>
+      </header>
+
+      <!-- Messages Thread -->
+      <div id="chat-thread" class="flex-1 p-gutter-lg flex flex-col gap-6 overflow-y-auto max-w-4xl w-full mx-auto">
+
+        <!-- User Question 1 -->
+        <div class="flex justify-end">
+          <div class="max-w-xl px-5 py-3.5 rounded-lg bg-primary-container border border-electric-violet/50 text-on-primary-container">
+            <p class="font-body text-body-md" data-design-text-token="body-md">
+              How does Turbopack&#39;s persistent disk cache work across dev server restarts?
+            </p>
+          </div>
+        </div>
+
+        <!-- AI Answer 1 with Thinking/Success Commit Cat and Clickable Citations -->
+        <article class="p-6 rounded-lg bg-surface-container-low/80 backdrop-blur-md border border-outline-variant flex flex-col gap-4">
+          <header class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <!-- Thinking/Success Commit Cat -->
+              <svg width="36" height="34" viewBox="0 0 36 34" fill="none" aria-hidden="true">
+                <path d="M5 26 C 1 22, 2 16, 6 13" stroke="#8B5CF6" stroke-width="2" stroke-linecap="round"></path>
+                <circle cx="6" cy="13" r="1.8" fill="#22D3EE"></circle>
+                <path d="M12 14 L10 5 L17 10 Z" fill="#8B5CF6"></path>
+                <path d="M24 14 L26 5 L19 10 Z" fill="#8B5CF6"></path>
+                <circle cx="18" cy="16" r="7.5" fill="#8B5CF6"></circle>
+                <path d="M14 15.5 Q15.5 13.5 17 15.5" stroke="#22D3EE" stroke-width="1.8" stroke-linecap="round"></path>
+                <path d="M19 15.5 Q20.5 13.5 22 15.5" stroke="#22D3EE" stroke-width="1.8" stroke-linecap="round"></path>
+                <circle cx="30" cy="6" r="2.5" fill="#22D3EE"></circle>
+              </svg>
+              <span class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Repository Answer</span>
+            </div>
+            <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">3 citations</span>
+          </header>
+
+          <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+            Persistent disk caching was enabled on <span class="font-mono text-mono-sm text-on-surface">canary</span> in
+            <button type="button" data-cite="a4f9c2e" class="cite-chip inline-flex items-center gap-1 px-2 py-0.5 mx-0.5 rounded-sm bg-primary-container/90 border border-electric-violet/50 font-mono text-mono-sm text-on-primary-container hover:border-electric-violet">a4f9c2e</button>.
+            Instead of recomputing module ASTs on cold start, the Rust task engine serializes incremental graph chunks to <span class="font-mono text-mono-sm text-on-surface">.next/cache/turbo</span> using binary checksums introduced in
+            <button type="button" data-cite="8c1d4b9" class="cite-chip inline-flex items-center gap-1 px-2 py-0.5 mx-0.5 rounded-sm bg-primary-container/90 border border-electric-violet/50 font-mono text-mono-sm text-on-primary-container hover:border-electric-violet">8c1d4b9</button>.
+          </p>
+
+          <!-- Citation Chips Row -->
+          <div class="pt-3 border-t border-outline-variant flex flex-wrap items-center gap-2">
+            <span class="font-label text-label-sm text-on-surface-variant mr-1">Sources:</span>
+            <!-- COMPONENT: chip-action -->
+            <button type="button" data-cite="a4f9c2e" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" class="cite-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-primary-container/80 border border-electric-violet/40 text-on-primary-container font-mono text-mono-sm hover:border-electric-violet transition-colors duration-state-change">
+              <span data-design-text-token="mono-sm">a4f9c2e</span>
+            </button>
+            <!-- COMPONENT: chip-with-icon -->
+            <button type="button" data-cite="disk.rs" data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="cite-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-secondary-container/80 border border-secondary/40 text-on-secondary-container font-mono text-mono-sm hover:border-secondary transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-body-sm" aria-hidden="true">description</span>
+              <span data-design-text-token="mono-sm">crates/turbo-tasks-fs/src/disk.rs</span>
+            </button>
+            <button type="button" data-cite="turbo.ts" data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="cite-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-secondary-container/80 border border-secondary/40 text-on-secondary-container font-mono text-mono-sm hover:border-secondary transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-body-sm" aria-hidden="true">description</span>
+              <span data-design-text-token="mono-sm">packages/next/src/build/turbo.ts</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- User Question 2 -->
+        <div class="flex justify-end">
+          <div class="max-w-xl px-5 py-3.5 rounded-lg bg-primary-container border border-electric-violet/50 text-on-primary-container">
+            <p class="font-body text-body-md" data-design-text-token="body-md">
+              Which billing provider SDK is configured for enterprise workspaces?
+            </p>
+          </div>
+        </div>
+
+        <!-- AI Answer 2: Insufficient Info with Shrugging Commit Cat -->
+        <article class="p-6 rounded-lg bg-surface-container-low/80 backdrop-blur-md border border-outline-variant flex items-start gap-4">
+          <!-- Shrugging Commit Cat -->
+          <svg class="shrink-0" width="52" height="46" viewBox="0 0 52 46" fill="none" aria-hidden="true">
+            <path d="M8 38 C 3 32, 4 24, 9 20" stroke="#8B5CF6" stroke-width="2" stroke-linecap="round"></path>
+            <circle cx="9" cy="20" r="2" fill="#22D3EE"></circle>
+            <path d="M18 17 L15 5 L24 12 Z" fill="#8B5CF6"></path>
+            <path d="M36 17 L39 5 L30 12 Z" fill="#8B5CF6"></path>
+            <circle cx="27" cy="20" r="9" fill="#8B5CF6"></circle>
+            <line x1="22" y1="19" x2="25" y2="19" stroke="#22D3EE" stroke-width="2" stroke-linecap="round"></line>
+            <line x1="29" y1="19" x2="32" y2="19" stroke="#22D3EE" stroke-width="2" stroke-linecap="round"></line>
+            <path d="M24 24 Q27 22 30 24" stroke="#22D3EE" stroke-width="1.6" stroke-linecap="round"></path>
+            <!-- Shrugging paws -->
+            <path d="M16 32 L10 26 L13 24" stroke="#8B5CF6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+            <path d="M38 32 L44 26 L41 24" stroke="#8B5CF6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+            <rect x="20" y="28" width="14" height="12" rx="6" fill="#8B5CF6"></rect>
+          </svg>
+          <div class="flex flex-col gap-2">
+            <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Insufficient repository context</span>
+            <p class="font-body text-body-md text-on-surface" data-design-text-token="body-md">
+              The repository does not contain enough information to answer this
+            </p>
+            <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">
+              No billing, Stripe, or subscription configuration files were found in the indexed commits.
+            </p>
+          </div>
+        </article>
+
+      </div>
+
+      <!-- Prompt Input Bar -->
+      <footer class="p-gutter-lg border-t border-outline-variant bg-surface/80 backdrop-blur-md">
+        <form id="ask-form" class="max-w-4xl mx-auto flex items-center gap-3">
+          <input id="ask-input" type="text" placeholder="Ask about architecture, recent commits, or why a file changed..." class="flex-1 px-4 py-3 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface font-body text-body-md placeholder:text-on-surface-variant focus:border-electric-violet focus:ring-1 focus:ring-electric-violet focus:outline-none">
+          <!-- COMPONENT: button-with-icon -->
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="submit" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">auto_awesome</span>
+            <span data-design-text-token="label-lg">Ask Repo</span>
+          </button>
+        </form>
+      </footer>
+    </main>
+
+    <!-- Right: Citation Inspector Panel -->
+    <aside class="w-full lg:w-96 shrink-0 border-t lg:border-t-0 lg:border-l border-outline-variant bg-surface-container-low/90 backdrop-blur-md p-6 flex flex-col gap-5">
+      <div class="flex items-center justify-between">
+        <span class="font-label text-label-sm text-secondary" data-design-text-token="label-sm">Citation inspector</span>
+        <span id="cite-badge" class="px-2 py-0.5 rounded-sm bg-primary-container border border-electric-violet/40 font-mono text-mono-sm text-on-primary-container">a4f9c2e</span>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <h2 id="cite-title" class="font-title text-title-md text-on-surface" data-design-text-token="title-md">turbopack: enable persistent disk cache v2</h2>
+        <p id="cite-meta" class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">Tim Neutkens • 2h ago • +142 / -28</p>
+      </div>
+      <div class="p-4 rounded-md bg-background border border-outline-variant font-mono text-mono-sm text-on-surface-variant overflow-x-auto">
+        <pre id="cite-snippet" class="whitespace-pre-wrap">pub fn open_disk_cache(root: &amp;Path) -&gt; Result&lt;DiskCache&gt; {
+  let dir = root.join(&#34;.next/cache/turbo&#34;);
+  DiskCache::verify_checksums(&amp;dir)
+}</pre>
+      </div>
+      <a href="../explorer-dashboard/ExplorerDashboard.html" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-surface-container border border-outline-variant text-on-surface font-label text-label-lg hover:border-electric-violet transition-colors duration-state-change">
+        <span data-design-text-token="label-lg">Open in Commit Graph</span>
+      </a>
+    </aside>
+
+    <!-- Cmd+K Command Palette Modal -->
+    <div id="cmdk-modal" class="hidden fixed inset-0 z-50 bg-background/80 backdrop-blur-md items-start justify-center pt-24 px-4" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div class="w-full max-w-xl rounded-lg bg-surface-container-low border border-outline-variant overflow-hidden">
+        <div class="flex items-center gap-3 px-4 py-3.5 border-b border-outline-variant">
+          <span class="material-symbols-outlined text-on-surface-variant text-title-md" aria-hidden="true">search</span>
+          <input id="cmdk-input" type="text" placeholder="Jump to view, commit hash, or file..." class="flex-1 bg-transparent border-0 text-on-surface font-body text-body-md placeholder:text-on-surface-variant focus:ring-0 focus:outline-none">
+          <button id="close-cmdk-btn" type="button" class="px-2 py-0.5 rounded-sm bg-surface-container-high border border-outline-variant font-mono text-mono-sm text-on-surface-variant">ESC</button>
+        </div>
+        <div class="p-2 flex flex-col gap-1">
+          <a href="../explorer-dashboard/ExplorerDashboard.html" class="flex items-center justify-between px-3 py-2.5 rounded-md hover:bg-surface-container-high text-on-surface">
+            <span class="font-body text-body-md">Go to Commit Graph</span>
+            <span class="font-mono text-mono-sm text-on-surface-variant">G</span>
+          </a>
+          <a href="../module-map/ModuleMap.html" class="flex items-center justify-between px-3 py-2.5 rounded-md hover:bg-surface-container-high text-on-surface">
+            <span class="font-body text-body-md">Go to Module Map</span>
+            <span class="font-mono text-mono-sm text-on-surface-variant">M</span>
+          </a>
+          <a href="../insights/Insights.html" class="flex items-center justify-between px-3 py-2.5 rounded-md hover:bg-surface-container-high text-on-surface">
+            <span class="font-body text-body-md">Go to Insights</span>
+            <span class="font-mono text-mono-sm text-on-surface-variant">I</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      const citations = {
+        'a4f9c2e': {
+          title: 'turbopack: enable persistent disk cache v2',
+          meta: 'Tim Neutkens • 2h ago • +142 / -28',
+          snippet: 'pub fn open_disk_cache(root: &Path) -> Result<DiskCache> {\n  let dir = root.join(".next/cache/turbo");\n  DiskCache::verify_checksums(&dir)\n}'
+        },
+        '8c1d4b9': {
+          title: 'cache: serialize incremental module graph chunks',
+          meta: 'Tobias Koppers • 5h ago • +318 / -44',
+          snippet: 'impl ChunkChecksum {\n  pub fn from_graph(nodes: &[ModuleNode]) -> u64 { ... }\n}'
+        },
+        'disk.rs': {
+          title: 'crates/turbo-tasks-fs/src/disk.rs',
+          meta: '510 lines • Rust • Last touched in a4f9c2e',
+          snippet: '/// Reads verified task graph snapshots from disk\npub async fn restore_snapshot(&self) -> io::Result<()> { ... }'
+        },
+        'turbo.ts': {
+          title: 'packages/next/src/build/turbo.ts',
+          meta: '204 lines • TypeScript • Last touched in a4f9c2e',
+          snippet: 'export function initTurboCache(config: NextConfig) {\n  return config.experimental?.turboPersistentCache ?? true;\n}'
+        },
+        '3e7a910': {
+          title: 'router: preserve scroll restoration across parallel routes',
+          meta: 'Shu Ding • 1d ago • +64 / -19',
+          snippet: 'history.replaceState({ ...state, slotScrollOffsets }, "");'
+        },
+        'scroll-handler.ts': {
+          title: 'src/scroll-handler.ts',
+          meta: '146 lines • TypeScript • Last touched in 3e7a910',
+          snippet: 'export function restoreSlotScroll(slotKey: string) {\n  const y = window.history.state?.slotScrollOffsets?.[slotKey];\n  if (typeof y === "number") window.scrollTo(0, y);\n}'
+        }
+      };
+
+      document.querySelectorAll('.cite-chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          const key = chip.getAttribute('data-cite');
+          const c = citations[key];
+          if (!c) return;
+          document.getElementById('cite-badge').textContent = key;
+          document.getElementById('cite-title').textContent = c.title;
+          document.getElementById('cite-meta').textContent = c.meta;
+          document.getElementById('cite-snippet').textContent = c.snippet;
+        });
+      });
+
+      const cmdkModal = document.getElementById('cmdk-modal');
+      const openCmdkBtn = document.getElementById('open-cmdk-btn');
+      const closeCmdkBtn = document.getElementById('close-cmdk-btn');
+      const cmdkInput = document.getElementById('cmdk-input');
+      function openCmdk() { cmdkModal.classList.remove('hidden'); cmdkModal.classList.add('flex'); cmdkInput.focus(); }
+      function closeCmdk() { cmdkModal.classList.add('hidden'); cmdkModal.classList.remove('flex'); }
+      openCmdkBtn.addEventListener('click', openCmdk);
+      closeCmdkBtn.addEventListener('click', closeCmdk);
+      cmdkModal.addEventListener('click', function (e) { if (e.target === cmdkModal) closeCmdk(); });
+      document.addEventListener('keydown', function (e) {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          if (cmdkModal.classList.contains('hidden')) openCmdk(); else closeCmdk();
+        } else if (e.key === 'Escape' && !cmdkModal.classList.contains('hidden')) closeCmdk();
+      });
+    })();
+  </script>
+
+
+</body></html>

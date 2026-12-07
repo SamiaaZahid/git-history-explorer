@@ -1,0 +1,288 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analyzing Repository — Git History Explorer</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'electric-violet': '#8B5CF6',
+        'primary': '#7C3AED',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#2E1065',
+        'on-primary-container': '#E9DDFF',
+        'secondary': '#22D3EE',
+        'on-secondary': '#042F38',
+        'secondary-container': '#0E3A47',
+        'on-secondary-container': '#A5F3FC',
+        'tertiary': '#FFB869',
+        'on-tertiary': '#482900',
+        'success': '#34D399',
+        'on-success': '#022C22',
+        'warning': '#FBBF24',
+        'on-warning': '#451A03',
+        'error': '#F87171',
+        'on-error': '#450A0A',
+        'error-container': '#4C0519',
+        'on-error-container': '#FECDD3',
+        'background': '#0A0A0F',
+        'on-background': '#F4F4F8',
+        'surface': '#0E0E15',
+        'surface-container-lowest': '#0A0A0F',
+        'surface-container-low': '#12121C',
+        'surface-container': '#161622',
+        'surface-container-high': '#1E1E2E',
+        'surface-container-highest': '#27273A',
+        'on-surface': '#F4F4F8',
+        'on-surface-variant': '#A1A1B5',
+        'outline': '#6E6E85',
+        'outline-variant': '#262638',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @keyframes spin-slow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-slow {
+      animation: spin-slow 1.6s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col bg-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Header -->
+    <header class="w-full max-w-5xl mx-auto px-gutter-lg py-gutter-lg flex items-center justify-between">
+      <a href="../landing/Landing.html" class="inline-flex items-center gap-3">
+        <span class="w-9 h-9 rounded-md bg-primary-container border border-electric-violet/50 flex items-center justify-center text-on-primary-container">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_tree</span>
+        </span>
+        <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Git History Explorer</span>
+      </a>
+
+      <div class="flex items-center gap-3">
+        <button id="toggle-error-btn" type="button" class="px-3.5 py-2 rounded-md bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface-variant hover:text-on-surface hover:border-electric-violet transition-colors duration-state-change">
+          Preview Error State
+        </button>
+        <a href="../explorer-dashboard/ExplorerDashboard.html" class="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Skip to Explorer</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Main Loading / Error Container -->
+    <main class="flex-1 flex items-center justify-center px-gutter-lg py-gutter-xl">
+      <div class="w-full max-w-3xl flex flex-col gap-gutter-lg">
+
+        <!-- Repository Banner -->
+        <section class="p-6 rounded-lg bg-surface-container-low/80 backdrop-blur-md border border-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div class="w-11 h-11 rounded-md bg-primary-container border border-electric-violet/40 flex items-center justify-center text-on-primary-container">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">folder_data</span>
+            </div>
+            <div class="flex flex-col gap-0.5">
+              <h1 class="font-mono text-title-md text-on-surface" data-design-text-token="title-md">vercel/next.js</h1>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Indexing branch <span class="font-mono text-mono-sm text-secondary">canary</span> • shallow depth 500 commits</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="overall-pct" class="font-mono text-headline-md text-secondary tabular-nums" data-design-text-token="headline-md">68%</span>
+            <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums" data-design-text-token="mono-sm">00:14 elapsed</span>
+          </div>
+        </section>
+
+        <!-- Step-by-Step Progress Card (Active Loading State) -->
+        <section id="loading-panel" class="p-6 rounded-lg bg-surface-container-low/80 backdrop-blur-md border border-outline-variant flex flex-col gap-6">
+          <div class="flex items-center justify-between">
+            <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Pipeline progress</h2>
+            <span class="font-mono text-mono-sm text-on-primary-container" data-design-text-token="mono-sm">Step 2 of 3</span>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="w-full h-2 rounded-full bg-surface-container-highest overflow-hidden">
+            <div class="h-full w-2/3 rounded-full bg-gradient-to-r from-electric-violet to-secondary"></div>
+          </div>
+
+          <!-- 3 Steps Grid -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+            <!-- Step 1: Cloning -->
+            <div class="h-full p-4 rounded-md bg-surface-container border border-success/40 flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between">
+                <span class="material-symbols-outlined text-success text-title-md" aria-hidden="true">check_circle</span>
+                <span class="font-mono text-mono-sm text-success tabular-nums" data-design-text-token="mono-sm">3.2s</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Cloning</h3>
+                <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Fetched 4,812 git objects &amp; packfiles.</p>
+              </div>
+            </div>
+
+            <!-- Step 2: Reading commits -->
+            <div class="h-full p-4 rounded-md bg-surface-container-high border border-electric-violet flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between">
+                <span class="material-symbols-outlined text-on-primary-container text-title-md animate-spin-slow" aria-hidden="true">progress_activity</span>
+                <span class="font-mono text-mono-sm text-on-primary-container tabular-nums" data-design-text-token="mono-sm">340 / 500</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Reading commits</h3>
+                <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Building DAG lanes &amp; author attribution.</p>
+              </div>
+            </div>
+
+            <!-- Step 3: Mapping dependencies -->
+            <div class="h-full p-4 rounded-md bg-surface-container border border-outline-variant flex flex-col justify-between gap-3 opacity-75">
+              <div class="flex items-center justify-between">
+                <span class="material-symbols-outlined text-on-surface-variant text-title-md" aria-hidden="true">schedule</span>
+                <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">Queued</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Mapping dependencies</h3>
+                <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Parsing TypeScript &amp; Rust module imports.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Terminal Log -->
+          <div class="rounded-md bg-background border border-outline-variant overflow-hidden">
+            <div class="px-4 py-2.5 bg-surface-container border-b border-outline-variant flex items-center justify-between">
+              <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">live-indexer.log</span>
+              <span class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-secondary" data-design-text-token="mono-sm">
+                <span class="w-2 h-2 rounded-full bg-secondary"></span>
+                Streaming
+              </span>
+            </div>
+            <div class="p-4 font-mono text-mono-sm text-on-surface-variant flex flex-col gap-1.5 max-h-56 overflow-y-auto tabular-nums">
+              <p><span class="text-on-surface-variant">01:20:02.114</span> <span class="text-success">[clone]</span> Resolved remote HEAD -&gt; refs/heads/canary (9f3a18d)</p>
+              <p><span class="text-on-surface-variant">01:20:05.308</span> <span class="text-success">[clone]</span> Unpacked 4,812 objects in 3.19s (shallow depth=500)</p>
+              <p><span class="text-on-surface-variant">01:20:07.890</span> <span class="text-secondary">[commits]</span> Parsed merge commit <span class="text-on-primary-container">a4f9c2e</span> — turbopack: persistent cache v2</p>
+              <p><span class="text-on-surface-variant">01:20:10.412</span> <span class="text-secondary">[commits]</span> Indexed 186 touched files across packages/next and crates/turbopack</p>
+              <p><span class="text-on-surface-variant">01:20:13.705</span> <span class="text-secondary">[commits]</span> Computing co-change coupling matrix (340/500 commits)...</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Error State Card (Hidden by default, toggleable) -->
+        <section id="error-panel" class="hidden p-6 rounded-lg bg-surface-container-low/80 backdrop-blur-md border border-error/50 flex-col gap-4">
+          <div class="flex items-start gap-4">
+            <div class="w-10 h-10 rounded-md bg-error-container border border-error/50 flex items-center justify-center text-on-error-container shrink-0">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">error</span>
+            </div>
+            <div class="flex flex-col gap-1 flex-1">
+              <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Unable to clone repository</h2>
+              <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+                GitHub returned <span class="font-mono text-mono-sm text-error">403 Rate Limit Exceeded</span> while fetching packfiles for <span class="font-mono text-mono-sm text-on-surface">vercel/next.js</span>.
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-3 pt-2 border-t border-outline-variant">
+            <a href="../landing/Landing.html" class="px-4 py-2 rounded-md bg-surface-container border border-outline-variant text-on-surface font-label text-label-lg hover:border-electric-violet transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">Change Repository</span>
+            </a>
+            <button id="retry-clone-btn" type="button" class="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change">
+              <span data-design-text-token="label-lg">Retry Clone</span>
+            </button>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    (function () {
+      const toggleBtn = document.getElementById('toggle-error-btn');
+      const loadingPanel = document.getElementById('loading-panel');
+      const errorPanel = document.getElementById('error-panel');
+      const retryBtn = document.getElementById('retry-clone-btn');
+
+      function showError(show) {
+        if (show) {
+          loadingPanel.classList.add('hidden');
+          errorPanel.classList.remove('hidden');
+          errorPanel.classList.add('flex');
+          toggleBtn.textContent = 'Show Loading State';
+        } else {
+          errorPanel.classList.add('hidden');
+          errorPanel.classList.remove('flex');
+          loadingPanel.classList.remove('hidden');
+          toggleBtn.textContent = 'Preview Error State';
+        }
+      }
+
+      toggleBtn.addEventListener('click', function () {
+        showError(errorPanel.classList.contains('hidden'));
+      });
+      retryBtn.addEventListener('click', function () {
+        showError(false);
+      });
+    })();
+  </script>
+
+
+</body></html>
