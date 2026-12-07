@@ -1,6 +1,12 @@
 import crypto from "node:crypto";
 import { RepoErrors, RepoIngestionError } from "./errors";
-import { ingestRepository, type IngestionProgressEvent } from "./ingest";
+import {
+  getRepoDir,
+  ingestRepository,
+  readCachedManifest,
+  type CachedRepoManifest,
+  type IngestionProgressEvent,
+} from "./ingest";
 
 export interface RepoIngestionJob {
   id: string;
@@ -69,4 +75,31 @@ export function startIngestionJob(url: string, fullName: string): RepoIngestionJ
  */
 export function getIngestionJob(id: string): RepoIngestionJob | undefined {
   return jobs.get(id);
+}
+
+/**
+ * Resolves a repository identifier (either an active ingestion job ID or an `owner__repo` cache key)
+ * to its local `.cache/repos/<owner>__<repo>` path and cached manifest.
+ */
+export async function resolveRepoData(id: string): Promise<{
+  cacheKey: string;
+  repoDir: string;
+  manifest: CachedRepoManifest;
+} | null> {
+  const job = jobs.get(id);
+  const cacheKey = job ? job.fullName.replace("/", "__") : id;
+
+  // Reject path traversal in raw cacheKey IDs.
+  if (!/^[A-Za-z0-9_.-]+__[A-Za-z0-9_.-]+$/.test(cacheKey)) {
+    return null;
+  }
+
+  const manifest = await readCachedManifest(cacheKey);
+  if (!manifest) return null;
+
+  return {
+    cacheKey,
+    repoDir: getRepoDir(cacheKey),
+    manifest,
+  };
 }
