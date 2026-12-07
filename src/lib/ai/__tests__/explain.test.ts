@@ -111,8 +111,8 @@ describe("AI commit & range explanations and fallback", () => {
       repoDir,
       commitNoReason,
       undefined,
-      400,
-      250
+      320,
+      240
     );
     expect(limited.truncatedFiles).toContain("src/core/big.ts");
     expect(limited.omittedFiles).toContain("src/core/small.ts");
