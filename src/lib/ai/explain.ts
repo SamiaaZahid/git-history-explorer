@@ -95,6 +95,16 @@ export async function buildSizeLimitedDiff(
     ? [git.TREE({ ref: firstParentSha }), git.TREE({ ref: commitSha })]
     : [git.TREE({ ref: commitSha })];
 
+  interface ChangedBlobEntry {
+    filepath: string;
+    beforeEntry: Awaited<ReturnType<typeof git.TREE>> extends never ? never : any;
+    afterEntry: any;
+    beforeType: string | null;
+    afterType: string | null;
+  }
+
+  const changedEntries: ChangedBlobEntry[] = [];
+
   await git.walk({
     fs,
     dir: repoDir,
@@ -132,42 +142,56 @@ export async function buildSizeLimitedDiff(
         afterEntry && afterType === "blob" ? await afterEntry.oid() : null;
       if (beforeOid === afterOid) return;
 
-      if (remaining <= 120) {
-        omittedFiles.push(filepath);
-        return;
-      }
-
-      const beforeBytes =
-        beforeEntry && beforeType === "blob"
-          ? await beforeEntry.content()
-          : null;
-      const afterBytes =
-        afterEntry && afterType === "blob" ? await afterEntry.content() : null;
-
-      if (
-        (beforeBytes && isProbablyBinary(beforeBytes)) ||
-        (afterBytes && isProbablyBinary(afterBytes))
-      ) {
-        omittedFiles.push(`${filepath} (binary)`);
-        return;
-      }
-
-      let snippet = formatLineSnippet(beforeBytes ?? null, afterBytes ?? null);
-      if (!snippet) {
-        snippet = "(metadata or whitespace-only change)";
-      }
-
-      const allowedForFile = Math.min(maxFileChars, remaining - 60);
-      if (snippet.length > allowedForFile) {
-        snippet = `${snippet.slice(0, Math.max(0, allowedForFile))}\n... [truncated]`;
-        truncatedFiles.push(filepath);
-      }
-
-      const block = `### ${filepath}\n${snippet}`;
-      parts.push(block);
-      remaining -= block.length + 2;
+      changedEntries.push({
+        filepath,
+        beforeEntry,
+        afterEntry,
+        beforeType,
+        afterType,
+      });
     },
   });
+
+  changedEntries.sort((a, b) => a.filepath.localeCompare(b.filepath));
+
+  for (const item of changedEntries) {
+    const { filepath, beforeEntry, afterEntry, beforeType, afterType } = item;
+
+    if (remaining <= 120) {
+      omittedFiles.push(filepath);
+      continue;
+    }
+
+    const beforeBytes =
+      beforeEntry && beforeType === "blob"
+        ? await beforeEntry.content()
+        : null;
+    const afterBytes =
+      afterEntry && afterType === "blob" ? await afterEntry.content() : null;
+
+    if (
+      (beforeBytes && isProbablyBinary(beforeBytes)) ||
+      (afterBytes && isProbablyBinary(afterBytes))
+    ) {
+      omittedFiles.push(`${filepath} (binary)`);
+      continue;
+    }
+
+    let snippet = formatLineSnippet(beforeBytes ?? null, afterBytes ?? null);
+    if (!snippet) {
+      snippet = "(metadata or whitespace-only change)";
+    }
+
+    const allowedForFile = Math.min(maxFileChars, remaining - 60);
+    if (snippet.length > allowedForFile) {
+      snippet = `${snippet.slice(0, Math.max(0, allowedForFile))}\n... [truncated]`;
+      truncatedFiles.push(filepath);
+    }
+
+    const block = `### ${filepath}\n${snippet}`;
+    parts.push(block);
+    remaining -= block.length + 2;
+  }
 
   return {
     diffText: parts.join("\n\n"),
