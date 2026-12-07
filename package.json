@@ -13,6 +13,7 @@
     "@tailwindcss/forms": "^0.5.11",
     "@xyflow/react": "^13.0.3",
     "autoprefixer": "^10.7.1",
+    "isomorphic-git": "^1.45.3",
     "next": "^15.0.0",
     "postcss": "^8.5.34",
     "react": "^19.0.0",
@@ -23,6 +24,7 @@
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "typescript": "^5.0.0"
+    "typescript": "^5.0.0",
+    "vitest": "^5.1.2"
   }
 }
