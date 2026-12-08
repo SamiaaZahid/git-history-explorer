@@ -1,9 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { subscribeAskDrawer } from "@/lib/askDrawerBus";
+import { useAnimationsEnabled } from "@/lib/useAnimationsEnabled";
 import type { Citation } from "@/lib/types";
+import type { CommitCatState } from "./CommitCatCanvas";
+
+const LazyCommitCatCanvas = dynamic(() => import("./CommitCatCanvas"), {
+  ssr: false,
+});
 
 interface CommitCatWidgetProps {
   /** Active repository cache ID (e.g. "owner__repo"), if one is loaded. */
@@ -25,21 +32,152 @@ const STARTER_PROMPTS = [
   "Which commits state explicit reasons?",
 ];
 
+const BUBBLE_DISMISSED_KEY = "git-explorer:catBubbleDismissed";
+
+class WebGLErrorBoundary extends React.Component<
+  { fallback: React.ReactNode; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { fallback: React.ReactNode; children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) return this.props.fallback;
+    return this.props.children;
+  }
+}
+
+function Fallback2DCat() {
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      className="w-16 h-16"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path d="M16 26 L13 10 L26 19 Z" fill="#6D28D9" stroke="#C4B5FD" strokeWidth="1.5" />
+      <path d="M48 26 L51 10 L38 19 Z" fill="#5B21B6" stroke="#C4B5FD" strokeWidth="1.5" />
+      <ellipse cx="32" cy="36" rx="18" ry="15" fill="#8B5CF6" stroke="#DDD6FE" strokeWidth="1.5" />
+      <rect x="19" y="28" width="26" height="9" rx="4.5" fill="#0A0A0F" stroke="#22D3EE" strokeWidth="1.5" />
+      <circle cx="26" cy="32.5" r="2.5" fill="#22D3EE" />
+      <circle cx="38" cy="32.5" r="2.5" fill="#22D3EE" />
+      <circle cx="32" cy="51" r="3" fill="#22D3EE" />
+    </svg>
+  );
+}
+
+function detectWebGL(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const canvas = document.createElement("canvas");
+    return Boolean(
+      window.WebGLRenderingContext &&
+        (canvas.getContext("webgl") || canvas.getContext("experimental-webgl"))
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Interactive, clickable 3D "Commit Cat" mascot in the bottom-right corner
  * that toggles a grounded Ask-the-Repo Q&A drawer with quick starter prompts.
  */
 export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
+  const { animationsEnabled, toggleAnimations } = useAnimationsEnabled();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<DrawerMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [catState, setCatState] = useState<CommitCatState>("idle");
+  const [hopNonce, setHopNonce] = useState(0);
+  const [cursorOffset, setCursorOffset] = useState({ x: 0, y: 0 });
+  const [showBubble, setShowBubble] = useState(false);
+  const [webglReady, setWebglReady] = useState(false);
+  const [isVisible, setIsVisible] = useState(true);
+
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    setWebglReady(detectWebGL());
+    try {
+      if (!localStorage.getItem(BUBBLE_DISMISSED_KEY)) {
+        setShowBubble(true);
+      }
+    } catch {
+      setShowBubble(true);
+    }
+  }, []);
+
+  // Render 3D canvas only while visible on screen and tab is active
+  useEffect(() => {
+    const onVis = () =>
+      setIsVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", onVis);
+
+    let observer: IntersectionObserver | null = null;
+    if (buttonRef.current && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (entry) {
+            setIsVisible(
+              entry.isIntersecting && document.visibilityState === "visible"
+            );
+          }
+        },
+        { threshold: 0.05 }
+      );
+      observer.observe(buttonRef.current);
+    }
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      observer?.disconnect();
+    };
+  }, []);
+
+  // Track cursor smoothly relative to the cat button
+  useEffect(() => {
+    if (!animationsEnabled) return;
+    const onMove = (e: MouseEvent) => {
+      if (!buttonRef.current) return;
+      const rect = buttonRef.current.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = (e.clientX - cx) / 360;
+      const dy = (e.clientY - cy) / 360;
+      setCursorOffset({
+        x: Math.max(-1, Math.min(1, dx)),
+        y: Math.max(-1, Math.min(1, dy)),
+      });
+    };
+    window.addEventListener("mousemove", onMove, { passive: true });
+    return () => window.removeEventListener("mousemove", onMove);
+  }, [animationsEnabled]);
+
+  const dismissBubble = () => {
+    setShowBubble(false);
+    try {
+      localStorage.setItem(BUBBLE_DISMISSED_KEY, "1");
+    } catch {
+      // Ignore storage errors.
+    }
+  };
+
   const submitQuestion = async (questionText: string) => {
     const trimmed = questionText.trim();
     if (!trimmed || !repoId || loading) return;
 
+    dismissBubble();
     const userMsg: DrawerMessage = {
       id: `cat-u-${Date.now()}`,
       role: "user",
@@ -49,6 +187,7 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
     setInput("");
     setLoading(true);
     setError(null);
+    setCatState("thinking");
 
     try {
       const res = await fetch(`/api/repo/${encodeURIComponent(repoId)}/ask`, {
@@ -62,20 +201,33 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
         message?: string;
       };
       if (!res.ok || !data.answer) {
-        throw new Error(data.message ?? "Failed to query repository.");
+        throw new Error(data.message ?? "Could not answer that question right now.");
       }
 
+      const citations = data.citations ?? [];
       setMessages((prev) => [
         ...prev,
         {
           id: `cat-a-${Date.now() + 1}`,
           role: "assistant",
           content: data.answer ?? "",
-          citations: data.citations ?? [],
+          citations,
         },
       ]);
+
+      if (
+        citations.length === 0 ||
+        /not enough evidence/i.test(data.answer ?? "")
+      ) {
+        setCatState("shrug");
+      } else {
+        setCatState("success");
+      }
+      setTimeout(() => setCatState("idle"), 1800);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Query failed.");
+      setCatState("shrug");
+      setTimeout(() => setCatState("idle"), 1800);
     } finally {
       setLoading(false);
     }
@@ -83,6 +235,7 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
 
   useEffect(() => {
     return subscribeAskDrawer(({ question }) => {
+      dismissBubble();
       setOpen(true);
       if (question) {
         void submitQuestion(question);
@@ -90,12 +243,18 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
     });
   });
 
+  const handleToggleOpen = () => {
+    dismissBubble();
+    setHopNonce((n) => n + 1);
+    setOpen((prev) => !prev);
+  };
+
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
+    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 pointer-events-none">
       {open && (
         <section
-          aria-label="Commit Cat grounded repository assistant"
-          className="w-[340px] sm:w-[390px] max-h-[500px] rounded-xl border border-electric-violet/50 bg-surface-container-low/95 backdrop-blur-xl shadow-2xl flex flex-col overflow-hidden"
+          aria-label="Ask the repository drawer"
+          className="pointer-events-auto w-[340px] sm:w-[400px] max-h-[500px] rounded-xl border border-electric-violet/50 bg-surface-container-low/95 backdrop-blur-xl shadow-2xl flex flex-col overflow-hidden"
         >
           {/* Drawer Header */}
           <header className="px-4 py-3 border-b border-outline-variant bg-surface-container flex items-center justify-between gap-2">
@@ -103,26 +262,36 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
               <span className="w-2.5 h-2.5 rounded-full bg-secondary shrink-0" />
               <div className="min-w-0">
                 <h2 className="font-title text-title-sm text-on-surface truncate">
-                  Commit Cat Assistant
+                  Ask the Repository
                 </h2>
                 <p className="font-mono text-mono-sm text-on-surface-variant truncate">
                   {repoId ? repoName ?? repoId : "No repository loaded"}
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close Commit Cat drawer"
-              className="w-7 h-7 rounded-md bg-surface-container-high border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors duration-state-change"
-            >
-              <span
-                className="material-symbols-outlined text-body-md"
-                aria-hidden="true"
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={toggleAnimations}
+                className="px-2 py-1 rounded-md bg-surface-container-high border border-outline-variant font-mono text-[11px] text-on-surface-variant hover:text-on-surface"
+                title="Toggle 3D and motion animations"
               >
-                close
-              </span>
-            </button>
+                {animationsEnabled ? "Motion: On" : "Motion: Off"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close Ask drawer"
+                className="w-7 h-7 rounded-md bg-surface-container-high border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors duration-state-change"
+              >
+                <span
+                  className="material-symbols-outlined text-body-md"
+                  aria-hidden="true"
+                >
+                  close
+                </span>
+              </button>
+            </div>
           </header>
 
           {/* Drawer Body */}
@@ -138,14 +307,14 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
                   onClick={() => setOpen(false)}
                   className="px-3 py-1.5 rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-electric-violet transition-colors duration-state-change"
                 >
-                  Analyze a Repository
+                  Choose a Repository
                 </Link>
               </div>
             ) : messages.length === 0 ? (
               <div className="flex flex-col gap-2">
                 <p className="font-body text-body-sm text-on-surface-variant">
-                  Ask anything about {repoName ?? repoId}. Answers cite real
-                  commits and source files:
+                  Ask anything about {repoName ?? repoId}. Every answer cites
+                  real commits and source files:
                 </p>
                 <div className="flex flex-col gap-1.5 pt-1">
                   {STARTER_PROMPTS.map((prompt) => (
@@ -213,8 +382,8 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask Commit Cat..."
-                aria-label="Ask Commit Cat"
+                placeholder="Ask about commits, files, or structure..."
+                aria-label="Ask the repository"
                 className="flex-1 px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant text-on-surface font-body text-body-sm placeholder:text-on-surface-variant focus:border-electric-violet focus:outline-none"
               />
               <button
@@ -229,61 +398,40 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
         </section>
       )}
 
-      {/* Clickable 3D Commit Cat Mascot Button */}
+      {/* One-time speech bubble */}
+      {showBubble && !open && (
+        <div className="pointer-events-auto px-3 py-1.5 rounded-lg bg-surface-container-high border border-secondary/50 shadow-lg font-body text-body-sm text-on-surface">
+          Ask me about this repository
+        </div>
+      )}
+
+      {/* Accessible 3D Commit Cat Button (~160-180px transparent canvas) */}
       <button
+        ref={buttonRef}
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={handleToggleOpen}
+        onMouseEnter={() => {
+          if (catState === "idle") setCatState("hover");
+        }}
+        onMouseLeave={() => {
+          if (catState === "hover") setCatState("idle");
+        }}
         aria-expanded={open}
-        aria-label={open ? "Close Commit Cat assistant" : "Open Commit Cat assistant"}
-        className="group relative flex items-center gap-2.5 p-2.5 pr-3.5 rounded-2xl bg-surface-container-high/90 border border-electric-violet/60 shadow-xl backdrop-blur-md hover:border-secondary transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet animate-commit-cat"
+        aria-label="Ask the repository"
+        className="pointer-events-auto relative w-[148px] h-[148px] sm:w-[172px] sm:h-[172px] rounded-full flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
       >
-        <div
-          className="w-11 h-11 rounded-xl bg-gradient-to-br from-primary-container to-surface-container border border-secondary/40 flex items-center justify-center shadow-inner"
-          aria-hidden="true"
-        >
-          {/* 3D-shaded SVG Commit Cat */}
-          <svg
-            viewBox="0 0 64 64"
-            className="w-9 h-9"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <defs>
-              <linearGradient id="catHead3d" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#8B5CF6" />
-                <stop offset="100%" stopColor="#3B2B72" />
-              </linearGradient>
-              <linearGradient id="catVisor3d" x1="18" y1="28" x2="46" y2="38" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#22D3EE" />
-                <stop offset="100%" stopColor="#0EA5E9" />
-              </linearGradient>
-            </defs>
-            {/* Left & Right Ears */}
-            <path d="M16 26 L13 10 L26 19 Z" fill="#6D28D9" stroke="#C4B5FD" strokeWidth="1.5" strokeLinejoin="round" />
-            <path d="M48 26 L51 10 L38 19 Z" fill="#5B21B6" stroke="#C4B5FD" strokeWidth="1.5" strokeLinejoin="round" />
-            {/* 3D Head Sphere */}
-            <ellipse cx="32" cy="35" rx="19" ry="16" fill="url(#catHead3d)" stroke="#DDD6FE" strokeWidth="1.5" />
-            {/* Glowing Visor */}
-            <rect x="18" y="27" width="28" height="10" rx="5" fill="#0A0A0F" stroke="url(#catVisor3d)" strokeWidth="1.5" />
-            {/* Eyes */}
-            <circle cx="26" cy="32" r="2.5" fill="#22D3EE" />
-            <circle cx="38" cy="32" r="2.5" fill="#22D3EE" />
-            {/* Whiskers */}
-            <path d="M11 35 L18 35 M12 39 L18 38" stroke="#A5F3FC" strokeWidth="1.3" strokeLinecap="round" />
-            <path d="M53 35 L46 35 M52 39 L46 38" stroke="#A5F3FC" strokeWidth="1.3" strokeLinecap="round" />
-            {/* Commit Node Collar */}
-            <line x1="22" y1="50" x2="42" y2="50" stroke="#22D3EE" strokeWidth="2" strokeLinecap="round" />
-            <circle cx="32" cy="50" r="3" fill="#0A0A0F" stroke="#22D3EE" strokeWidth="2" />
-          </svg>
-        </div>
-        <div className="flex flex-col items-start text-left">
-          <span className="font-label text-label-sm text-on-surface">
-            Commit Cat
-          </span>
-          <span className="font-mono text-mono-sm text-secondary">
-            Ask Repo
-          </span>
-        </div>
+        {webglReady && isVisible ? (
+          <WebGLErrorBoundary fallback={<Fallback2DCat />}>
+            <LazyCommitCatCanvas
+              state={catState}
+              animationsEnabled={animationsEnabled}
+              hopNonce={hopNonce}
+              cursorOffset={cursorOffset}
+            />
+          </WebGLErrorBoundary>
+        ) : (
+          <Fallback2DCat />
+        )}
       </button>
     </div>
   );
