@@ -20,7 +20,7 @@ export function SceneQualityToggle() {
     <div
       role="group"
       aria-label="3D scene quality"
-      className="fixed bottom-4 right-[188px] z-40 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-surface-container/85 border border-outline-variant backdrop-blur-md shadow-lg"
+      className="fixed bottom-3 right-[148px] z-40 inline-flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] backdrop-blur-md shadow-lg"
     >
       <span className="font-mono text-[11px] text-on-surface-variant pl-1 pr-0.5 select-none">
         3D

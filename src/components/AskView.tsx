@@ -300,6 +300,17 @@ export function AskView() {
               {askError}
             </div>
           )}
+
+          {asking && (
+            <div
+              aria-label="Thinking"
+              className="self-start px-4 py-3 rounded-lg bg-surface-container border border-white/[0.08] inline-flex items-center gap-1.5"
+            >
+              <span className="w-2 h-2 rounded-full bg-secondary animate-typing-dot-1" />
+              <span className="w-2 h-2 rounded-full bg-secondary animate-typing-dot-2" />
+              <span className="w-2 h-2 rounded-full bg-secondary animate-typing-dot-3" />
+            </div>
+          )}
         </div>
 
         {/* Prompt Input Bar */}

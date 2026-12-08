@@ -44,7 +44,7 @@ const BASE_COMMANDS: CommandItem[] = [
   },
   {
     id: "nav-overview",
-    label: "Start Here (Overview)",
+    label: "Overview — Start Here (Repo Summary)",
     category: "Navigation",
     href: "/overview",
     icon: "explore",
@@ -52,7 +52,7 @@ const BASE_COMMANDS: CommandItem[] = [
   },
   {
     id: "nav-explorer",
-    label: "History (Commit Graph)",
+    label: "Commit Graph — History & Branches Graph",
     category: "Navigation",
     href: "/explorer",
     icon: "commit",
@@ -60,7 +60,7 @@ const BASE_COMMANDS: CommandItem[] = [
   },
   {
     id: "nav-modules",
-    label: "Structure (Module Map)",
+    label: "Dependency Map — Folder & Import Map",
     category: "Navigation",
     href: "/modules",
     icon: "hub",
@@ -68,7 +68,7 @@ const BASE_COMMANDS: CommandItem[] = [
   },
   {
     id: "nav-insights",
-    label: "Insights",
+    label: "Insights — Activity & Hot Files",
     category: "Navigation",
     href: "/insights",
     icon: "insights",

@@ -250,7 +250,7 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 pointer-events-none">
+    <div className="fixed bottom-3 right-3 z-50 flex flex-col items-end gap-2 pointer-events-none">
       {open && (
         <section
           aria-label="Ask the repository drawer"
@@ -367,6 +367,17 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
             {error && (
               <p className="font-mono text-mono-sm text-error">{error}</p>
             )}
+
+            {loading && (
+              <div
+                aria-label="Thinking"
+                className="self-start px-3.5 py-2.5 rounded-lg bg-surface-container border border-white/[0.08] inline-flex items-center gap-1.5"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-secondary animate-typing-dot-1" />
+                <span className="w-1.5 h-1.5 rounded-full bg-secondary animate-typing-dot-2" />
+                <span className="w-1.5 h-1.5 rounded-full bg-secondary animate-typing-dot-3" />
+              </div>
+            )}
           </div>
 
           {/* Drawer Input */}
@@ -405,7 +416,7 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
         </div>
       )}
 
-      {/* Accessible 3D Commit Cat Button (~160-180px transparent canvas) */}
+      {/* Accessible Lying 3D Commit Cat Button (compact bottom-right footprint) */}
       <button
         ref={buttonRef}
         type="button"
@@ -418,7 +429,7 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
         }}
         aria-expanded={open}
         aria-label="Ask the repository"
-        className="pointer-events-auto relative w-[148px] h-[148px] sm:w-[172px] sm:h-[172px] rounded-full flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer"
+        className="pointer-events-auto relative w-[112px] h-[80px] sm:w-[128px] sm:h-[90px] rounded-2xl flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer transition-transform duration-200 hover:scale-105"
       >
         {webglReady && isVisible ? (
           <WebGLErrorBoundary fallback={<Fallback2DCat />}>

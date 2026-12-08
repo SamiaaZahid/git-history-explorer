@@ -138,11 +138,28 @@ export function SceneProvider({ children }: { children: ReactNode }) {
 
   return (
     <SceneContext.Provider value={value}>
-      {/* Fixed background Canvas behind all content with pointer-events disabled */}
+      {/* Flowing dark aurora backdrop + Fixed WebGL Canvas behind all content */}
       <div
-        className="fixed inset-0 z-0 pointer-events-none"
+        className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
         aria-hidden="true"
       >
+        <div
+          className="absolute -top-44 -left-32 w-[620px] h-[620px] rounded-full animate-aurora-flow"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(139,92,246,0.22) 0%, rgba(139,92,246,0) 68%)",
+            filter: "blur(80px)",
+          }}
+        />
+        <div
+          className="absolute -bottom-44 -right-32 w-[580px] h-[580px] rounded-full animate-aurora-flow"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(34,211,238,0.18) 0%, rgba(34,211,238,0) 68%)",
+            filter: "blur(80px)",
+            animationDelay: "-6s",
+          }}
+        />
         {mounted && effectiveQuality !== "off" && (
           <SceneCanvasErrorBoundary>
             <LazyPersistentSceneCanvas effectiveQuality={effectiveQuality} />

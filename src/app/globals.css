@@ -87,6 +87,56 @@
   animation: view-enter 0.48s cubic-bezier(0.65, 0, 0.35, 1) 160ms both;
 }
 
+@keyframes aurora-flow {
+  0%,
+  100% {
+    transform: translate3d(-3%, -2%, 0) scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(3%, 2%, 0) scale(1.06);
+    opacity: 0.65;
+  }
+}
+
+.animate-aurora-flow {
+  animation: aurora-flow 14s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes typing-dot {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.35;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.animate-typing-dot-1 {
+  animation: typing-dot 1.1s ease-in-out infinite;
+}
+.animate-typing-dot-2 {
+  animation: typing-dot 1.1s ease-in-out 0.18s infinite;
+}
+.animate-typing-dot-3 {
+  animation: typing-dot 1.1s ease-in-out 0.36s infinite;
+}
+
+.tile-interactive {
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-color 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    border-color 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.tile-interactive:hover {
+  transform: translateY(-4px) scale(1.012);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

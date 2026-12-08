@@ -17,9 +17,30 @@ interface SidebarProps {
 }
 
 const NAV_ITEMS = [
-  { href: "/explorer", label: "History", icon: "commit" },
-  { href: "/modules", label: "Structure", icon: "hub" },
-  { href: "/insights", label: "Insights", icon: "insights" },
+  {
+    href: "/overview",
+    label: "Overview",
+    subtitle: "Start Here — Repo Summary",
+    icon: "explore",
+  },
+  {
+    href: "/explorer",
+    label: "Commit Graph",
+    subtitle: "History & Branches Graph",
+    icon: "commit",
+  },
+  {
+    href: "/modules",
+    label: "Dependency Map",
+    subtitle: "Folder & Import Map",
+    icon: "hub",
+  },
+  {
+    href: "/insights",
+    label: "Insights",
+    subtitle: "Activity & Hot Files",
+    icon: "insights",
+  },
 ] as const;
 
 /**
@@ -103,12 +124,17 @@ export function Sidebar({
                 }
               >
                 <span
-                  className="material-symbols-outlined text-title-md"
+                  className="material-symbols-outlined text-title-md shrink-0"
                   aria-hidden="true"
                 >
                   {item.icon}
                 </span>
-                <span>{item.label}</span>
+                <span className="flex flex-col leading-tight">
+                  <span>{item.label}</span>
+                  <span className="hidden lg:block font-mono text-[10px] text-on-surface-variant font-normal">
+                    {item.subtitle}
+                  </span>
+                </span>
               </Link>
             );
           })}

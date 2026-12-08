@@ -168,8 +168,7 @@ export async function answerRepoQuestion(
       .join("\n");
 
     return [
-      "[Rule-based answer — not AI-generated]",
-      `Repository: ${summary.fullName} (default branch: ${summary.defaultBranch}, ${summary.totalCommits} analyzed commits, ${analysis.modules.length} modules).`,
+      `Based on ${summary.fullName} (default branch: ${summary.defaultBranch}, ${summary.totalCommits} analyzed commits, ${analysis.modules.length} modules):`,
       "",
       "Matching commits:",
       topCommits || "- No matching commits found.",

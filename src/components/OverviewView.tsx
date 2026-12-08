@@ -231,7 +231,7 @@ export function OverviewView() {
       <section className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md animate-view-stagger-2">
         <Link
           href={`/explorer${idQuery}`}
-          className="p-5 rounded-lg bg-primary-container/60 border border-electric-violet/60 hover:border-electric-violet flex flex-col justify-between gap-3 transition-colors duration-state-change"
+          className="p-5 rounded-xl bg-primary-container/35 border border-electric-violet/35 hover:border-electric-violet tile-interactive flex flex-col justify-between gap-3"
         >
           <span
             className="material-symbols-outlined text-headline-md text-on-primary-container"
@@ -251,7 +251,7 @@ export function OverviewView() {
 
         <Link
           href={`/modules${idQuery}`}
-          className="p-5 rounded-lg bg-surface-container border border-outline-variant hover:border-secondary flex flex-col justify-between gap-3 transition-colors duration-state-change"
+          className="p-5 rounded-xl bg-white/[0.035] border border-white/[0.06] hover:bg-white/[0.06] hover:border-secondary/50 tile-interactive flex flex-col justify-between gap-3"
         >
           <span
             className="material-symbols-outlined text-headline-md text-secondary"
@@ -272,7 +272,7 @@ export function OverviewView() {
         <button
           type="button"
           onClick={() => triggerAskDrawer()}
-          className="p-5 rounded-lg bg-surface-container border border-outline-variant hover:border-electric-violet text-left flex flex-col justify-between gap-3 transition-colors duration-state-change"
+          className="p-5 rounded-xl bg-white/[0.035] border border-white/[0.06] hover:bg-white/[0.06] hover:border-electric-violet/50 tile-interactive text-left flex flex-col justify-between gap-3"
         >
           <span
             className="material-symbols-outlined text-headline-md text-electric-violet"
