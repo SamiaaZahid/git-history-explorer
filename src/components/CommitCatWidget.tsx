@@ -250,52 +250,66 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
   };
 
   return (
-    <div className="fixed bottom-3 right-3 z-50 flex flex-col items-end gap-2 pointer-events-none">
+    <>
+      {/* Translucent faded backdrop when drawer is open */}
       {open && (
-        <section
-          aria-label="Ask the repository drawer"
-          className="pointer-events-auto w-[340px] sm:w-[400px] max-h-[500px] rounded-xl border border-electric-violet/50 bg-surface-container-low/95 backdrop-blur-xl shadow-2xl flex flex-col overflow-hidden"
-        >
-          {/* Drawer Header */}
-          <header className="px-4 py-3 border-b border-outline-variant bg-surface-container flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2.5 h-2.5 rounded-full bg-secondary shrink-0" />
-              <div className="min-w-0">
-                <h2 className="font-title text-title-sm text-on-surface truncate">
-                  Ask the Repository
-                </h2>
-                <p className="font-mono text-mono-sm text-on-surface-variant truncate">
-                  {repoId ? repoName ?? repoId : "No repository loaded"}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={toggleAnimations}
-                className="px-2 py-1 rounded-md bg-surface-container-high border border-outline-variant font-mono text-[11px] text-on-surface-variant hover:text-on-surface"
-                title="Toggle 3D and motion animations"
-              >
-                {animationsEnabled ? "Motion: On" : "Motion: Off"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close Ask drawer"
-                className="w-7 h-7 rounded-md bg-surface-container-high border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors duration-state-change"
-              >
-                <span
-                  className="material-symbols-outlined text-body-md"
-                  aria-hidden="true"
-                >
-                  close
-                </span>
-              </button>
-            </div>
-          </header>
+        <div
+          aria-hidden="true"
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-40 bg-[#07080F]/55 backdrop-blur-[2px] transition-opacity duration-200"
+        />
+      )}
 
-          {/* Drawer Body */}
-          <div className="flex-1 p-3.5 overflow-y-auto flex flex-col gap-3 min-h-[200px] max-h-[320px]">
+      <div className="fixed bottom-3 right-3 z-50 flex flex-col items-end gap-2 pointer-events-none">
+        {open && (
+          <section
+            aria-label="Ask the repository drawer"
+            className="pointer-events-auto w-[340px] sm:w-[410px] max-h-[520px] rounded-2xl border border-white/[0.12] bg-[#0D0E18]/90 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.65),inset_0_1px_0_0_rgba(255,255,255,0.08)] flex flex-col overflow-hidden"
+          >
+            {/* Cyan-to-Violet Gradient Drawer Header */}
+            <header className="px-4 py-3 bg-gradient-to-r from-secondary/90 via-[#5B6CF9]/90 to-electric-violet/90 border-b border-white/15 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-2.5 h-2.5 rounded-full bg-white shadow-[0_0_10px_rgba(255,255,255,0.9)] shrink-0" />
+                <div className="min-w-0">
+                  <h2 className="font-title text-title-sm text-white truncate">
+                    Ask the Repository
+                  </h2>
+                  <p className="font-mono text-[11px] text-white/85 truncate">
+                    Grounded in commits &amp; files
+                    {repoId ? ` • ${repoName ?? repoId}` : ""}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={toggleAnimations}
+                  className="px-2 py-1 rounded-md bg-black/25 border border-white/20 font-mono text-[11px] text-white/90 hover:bg-black/40 transition-colors"
+                  title="Toggle 3D and motion animations"
+                >
+                  {animationsEnabled ? "Motion: On" : "Motion: Off"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Close Ask drawer"
+                  className="w-7 h-7 rounded-md bg-black/25 border border-white/20 flex items-center justify-center text-white/90 hover:bg-black/40 transition-colors duration-state-change"
+                >
+                  <span
+                    className="material-symbols-outlined text-body-md"
+                    aria-hidden="true"
+                  >
+                    close
+                  </span>
+                </button>
+              </div>
+            </header>
+
+            {/* Drawer Body with Isolated Inner Scroll */}
+            <div
+              onWheel={(e) => e.stopPropagation()}
+              className="flex-1 p-3.5 overflow-y-auto overscroll-contain flex flex-col gap-3 min-h-[220px] max-h-[340px]"
+            >
             {!repoId ? (
               <div className="flex-1 flex flex-col items-center justify-center text-center gap-2.5 py-6">
                 <p className="font-body text-body-sm text-on-surface-variant">
@@ -335,15 +349,19 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
                   key={msg.id}
                   className={
                     msg.role === "user"
-                      ? "self-end max-w-[85%] px-3 py-2 rounded-lg bg-primary-container border border-electric-violet/40 font-body text-body-sm text-on-primary-container"
-                      : "self-start w-full p-3 rounded-lg bg-surface-container border border-outline-variant flex flex-col gap-2"
+                      ? "self-end max-w-[85%] px-3.5 py-2 rounded-2xl rounded-br-sm bg-gradient-to-r from-secondary to-electric-violet text-white shadow-md font-body text-body-sm"
+                      : "self-start w-full p-3 rounded-xl bg-white/[0.045] border border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] flex flex-col gap-2"
                   }
                 >
-                  <p className="font-body text-body-sm text-on-surface whitespace-pre-wrap">
+                  <p
+                    className={`font-body text-body-sm whitespace-pre-wrap ${
+                      msg.role === "user" ? "text-white" : "text-on-surface"
+                    }`}
+                  >
                     {msg.content}
                   </p>
                   {msg.citations && msg.citations.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1 border-t border-outline-variant/60">
+                    <div className="flex flex-wrap gap-1.5 pt-1.5 border-t border-white/[0.08]">
                       {msg.citations.slice(0, 4).map((cit) => (
                         <Link
                           key={cit.id}
@@ -352,7 +370,7 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
                               ? `/explorer?id=${encodeURIComponent(repoId)}`
                               : `/modules?id=${encodeURIComponent(repoId)}`
                           }
-                          className="px-2 py-0.5 rounded-sm bg-surface-container-high border border-outline-variant hover:border-secondary font-mono text-mono-sm text-secondary truncate max-w-[160px]"
+                          className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.1] hover:border-secondary font-mono text-mono-sm text-secondary truncate max-w-[170px] transition-colors"
                           title={cit.snippet}
                         >
                           {cit.label}
@@ -409,41 +427,59 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
         </section>
       )}
 
-      {/* One-time speech bubble */}
-      {showBubble && !open && (
-        <div className="pointer-events-auto px-3 py-1.5 rounded-lg bg-surface-container-high border border-secondary/50 shadow-lg font-body text-body-sm text-on-surface">
-          Ask me about this repository
-        </div>
-      )}
-
-      {/* Accessible Lying 3D Commit Cat Button (compact bottom-right footprint) */}
-      <button
-        ref={buttonRef}
-        type="button"
-        onClick={handleToggleOpen}
-        onMouseEnter={() => {
-          if (catState === "idle") setCatState("hover");
-        }}
-        onMouseLeave={() => {
-          if (catState === "hover") setCatState("idle");
-        }}
-        aria-expanded={open}
-        aria-label="Ask the repository"
-        className="pointer-events-auto relative w-[112px] h-[80px] sm:w-[128px] sm:h-[90px] rounded-2xl flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer transition-transform duration-200 hover:scale-105"
-      >
-        {webglReady && isVisible ? (
-          <WebGLErrorBoundary fallback={<Fallback2DCat />}>
-            <LazyCommitCatCanvas
-              state={catState}
-              animationsEnabled={animationsEnabled}
-              hopNonce={hopNonce}
-              cursorOffset={cursorOffset}
-            />
-          </WebGLErrorBoundary>
-        ) : (
-          <Fallback2DCat />
+        {/* One-time speech bubble */}
+        {showBubble && !open && (
+          <div className="pointer-events-auto px-3 py-1.5 rounded-lg bg-[#121320]/90 backdrop-blur-md border border-secondary/50 shadow-lg font-body text-body-sm text-on-surface">
+            Ask me about this repository
+          </div>
         )}
-      </button>
-    </div>
+
+        {/* Glowing Circular Chat Trigger + Lying 3D Commit Cat */}
+        <div className="flex items-end gap-2">
+          <button
+            type="button"
+            onClick={handleToggleOpen}
+            aria-expanded={open}
+            aria-label={open ? "Close Ask the Repository" : "Open Ask the Repository"}
+            className="pointer-events-auto mb-2 w-12 h-12 rounded-full bg-gradient-to-br from-secondary to-electric-violet text-white flex items-center justify-center shadow-[0_0_24px_rgba(34,211,238,0.45),0_0_16px_rgba(139,92,246,0.45)] ring-1 ring-white/25 hover:scale-105 transition-transform duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary cursor-pointer"
+          >
+            <span
+              className="material-symbols-outlined text-title-md"
+              aria-hidden="true"
+            >
+              {open ? "close" : "chat_spark"}
+            </span>
+          </button>
+
+          <button
+            ref={buttonRef}
+            type="button"
+            onClick={handleToggleOpen}
+            onMouseEnter={() => {
+              if (catState === "idle") setCatState("hover");
+            }}
+            onMouseLeave={() => {
+              if (catState === "hover") setCatState("idle");
+            }}
+            aria-expanded={open}
+            aria-label="Ask the repository"
+            className="pointer-events-auto relative w-[112px] h-[80px] sm:w-[128px] sm:h-[90px] rounded-2xl flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer transition-transform duration-200 hover:scale-105"
+          >
+            {webglReady && isVisible ? (
+              <WebGLErrorBoundary fallback={<Fallback2DCat />}>
+                <LazyCommitCatCanvas
+                  state={catState}
+                  animationsEnabled={animationsEnabled}
+                  hopNonce={hopNonce}
+                  cursorOffset={cursorOffset}
+                />
+              </WebGLErrorBoundary>
+            ) : (
+              <Fallback2DCat />
+            )}
+          </button>
+        </div>
+      </div>
+    </>
   );
 }

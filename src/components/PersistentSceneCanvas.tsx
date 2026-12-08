@@ -3,22 +3,18 @@
 import { useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Ambient3DBackground } from "@/components/Ambient3DBackground";
-import {
-  getCanvasConfigForQuality,
-  type SceneQuality,
-} from "@/lib/sceneQuality";
+import { getAmbientCanvasConfig } from "@/lib/sceneQuality";
 
 interface PersistentSceneCanvasProps {
-  effectiveQuality: SceneQuality;
+  enabled: boolean;
 }
 
 /**
- * Lazy-loaded, client-only persistent Three.js Canvas foundation.
+ * Lazy-loaded, client-only persistent Three.js Canvas.
  * Fixed behind all application content with pointer-events disabled.
- * No 3D visuals are mounted in Phase 1; this provides the foundation for later phases.
  */
 export default function PersistentSceneCanvas({
-  effectiveQuality,
+  enabled,
 }: PersistentSceneCanvasProps) {
   const [tabVisible, setTabVisible] = useState(true);
 
@@ -29,22 +25,20 @@ export default function PersistentSceneCanvas({
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
 
-  const config = getCanvasConfigForQuality(effectiveQuality);
+  const config = getAmbientCanvasConfig(enabled);
   if (!config.enabled) {
     return null;
   }
 
   return (
     <Canvas
-      key={effectiveQuality}
       dpr={config.dpr}
       frameloop={tabVisible ? "always" : "never"}
-      camera={{ position: [0, 0, 5], fov: 45 }}
+      camera={{ position: [0, 0, 5.5], fov: 46 }}
       gl={{
         alpha: true,
         antialias: config.antialias,
-        powerPreference:
-          effectiveQuality === "high" ? "high-performance" : "low-power",
+        powerPreference: "high-performance",
       }}
       style={{
         width: "100%",
@@ -54,7 +48,7 @@ export default function PersistentSceneCanvas({
       }}
       aria-hidden="true"
     >
-      <Ambient3DBackground quality={effectiveQuality} tabVisible={tabVisible} />
+      <Ambient3DBackground tabVisible={tabVisible} />
     </Canvas>
   );
 }

@@ -274,7 +274,7 @@ export function ModuleMapView() {
         ? "#8B5CF6"
         : isUsedBy
         ? "#22D3EE"
-        : "#3B3B54";
+        : "#64748B";
 
       return {
         id: dep.id,
@@ -293,8 +293,8 @@ export function ModuleMapView() {
         },
         style: {
           stroke,
-          strokeWidth: isDependsOn || isUsedBy ? 2.25 : 1.25,
-          opacity: isDependsOn || isUsedBy ? 1 : 0.45,
+          strokeWidth: isDependsOn || isUsedBy ? 2.5 : 1.6,
+          opacity: isDependsOn || isUsedBy ? 1 : 0.72,
         },
         markerEnd: {
           type: MarkerType.ArrowClosed,
@@ -454,7 +454,7 @@ export function ModuleMapView() {
           )}
         </header>
 
-        <div className="relative flex-1 min-h-[540px] bg-surface-container-lowest/40">
+        <div className="relative flex-1 h-[560px] lg:h-[calc(100vh-96px)] min-h-[540px] bg-surface-container-lowest/40">
           {modules.length > 0 && dependencies.length === 0 && (
             <div className="pointer-events-none absolute top-3 left-3 z-20 px-3 py-1.5 rounded-lg bg-white/[0.05] border border-white/[0.08] backdrop-blur-md font-body text-body-sm text-on-surface-variant">
               Folders detected, with 0 internal import connections between them. Click any folder card to inspect its files.

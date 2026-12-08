@@ -1,38 +1,24 @@
-export type SceneQuality = "high" | "low" | "off";
-
-export const SCENE_QUALITY_STORAGE_KEY = "git-explorer:sceneQuality";
-
-export function isValidSceneQuality(value: unknown): value is SceneQuality {
-  return value === "high" || value === "low" || value === "off";
-}
-
 /**
- * Resolves the effective rendering quality taking into account `prefers-reduced-motion`
- * and WebGL availability.
+ * Determines whether the persistent 3D ambient background should be active.
+ * Always active when WebGL is supported and the user has not requested reduced motion.
  */
-export function resolveEffectiveQuality(
-  quality: SceneQuality,
+export function isAmbientSceneEnabled(
   prefersReducedMotion: boolean,
   webglSupported: boolean
-): SceneQuality {
-  if (!webglSupported) return "off";
-  if (prefersReducedMotion) return "off";
-  return quality;
+): boolean {
+  return webglSupported && !prefersReducedMotion;
 }
 
 /**
- * Returns Canvas DPR and WebGL configuration for the given effective quality tier.
+ * Returns Canvas DPR and WebGL configuration for the always-on ambient 3D scene.
  */
-export function getCanvasConfigForQuality(quality: SceneQuality): {
+export function getAmbientCanvasConfig(enabled: boolean): {
   enabled: boolean;
   dpr: [number, number];
   antialias: boolean;
 } {
-  if (quality === "high") {
-    return { enabled: true, dpr: [1, 1.5], antialias: true };
+  if (!enabled) {
+    return { enabled: false, dpr: [1, 1], antialias: false };
   }
-  if (quality === "low") {
-    return { enabled: true, dpr: [1, 1], antialias: false };
-  }
-  return { enabled: false, dpr: [1, 1], antialias: false };
+  return { enabled: true, dpr: [1, 1.5], antialias: true };
 }

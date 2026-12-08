@@ -5,24 +5,50 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CommitCatWidget } from "@/components/CommitCatWidget";
+import { GlassPanel } from "@/components/GlassPanel";
 import type { SampleRepo } from "@/lib/types";
 
 interface LandingViewProps {
-  /** Sample repositories rendered as quick-start cards. */
+  /** Sample repositories rendered as quick-start cards in deterministic order. */
   sampleRepos: SampleRepo[];
 }
 
 const GITHUB_URL_OR_SHORTHAND =
   /^(?:https?:\/\/github\.com\/)?[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\.git)?\/?$/;
 
+const CAPABILITY_TILES = [
+  {
+    id: "commit-graph",
+    icon: "account_tree",
+    title: "Commit & Branch Graph",
+    description:
+      "Trace every commit, branch lane, and merge parent directly from real Git history.",
+    accent: "text-electric-violet",
+  },
+  {
+    id: "dependency-map",
+    icon: "hub",
+    title: "Module Dependency Map",
+    description:
+      "Inspect real source-code imports across entry, core, and infrastructure layers.",
+    accent: "text-secondary",
+  },
+  {
+    id: "grounded-qa",
+    icon: "chat_spark",
+    title: "Grounded Repo Q&A",
+    description:
+      "Ask questions backed by clickable commit-hash and source-file citations.",
+    accent: "text-electric-violet",
+  },
+] as const;
+
 /**
- * Landing screen allowing users to enter any public GitHub repository URL or shorthand.
+ * Portfolio-inspired landing screen allowing users to enter any public GitHub repository URL or shorthand.
  */
 export function LandingView({ sampleRepos }: LandingViewProps) {
   const router = useRouter();
-  const [repoInput, setRepoInput] = useState(
-    sampleRepos[0]?.url ?? ""
-  );
+  const [repoInput, setRepoInput] = useState(sampleRepos[0]?.url ?? "");
   const [hasError, setHasError] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -49,83 +75,14 @@ export function LandingView({ sampleRepos }: LandingViewProps) {
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col overflow-hidden bg-background">
-      {/* Faint Static Commit Graph + Subtle 3D Ambient Accent */}
-      <div
-        className="pointer-events-none absolute top-20 right-16 w-80 h-80 rounded-full border border-secondary/20 animate-ambient-3d"
-        aria-hidden="true"
-        style={{
-          background:
-            "radial-gradient(circle at 35% 35%, rgba(139,92,246,0.18), transparent 70%)",
-        }}
-      />
-      <svg
-        className="pointer-events-none absolute inset-0 w-full h-full opacity-30"
-        viewBox="0 0 1440 900"
-        fill="none"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient
-            id="lane-violet"
-            x1="0"
-            y1="0"
-            x2="1440"
-            y2="900"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.1" />
-            <stop offset="50%" stopColor="#8B5CF6" stopOpacity="0.5" />
-            <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0.08" />
-          </linearGradient>
-          <linearGradient
-            id="lane-cyan"
-            x1="0"
-            y1="900"
-            x2="1440"
-            y2="0"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.08" />
-            <stop offset="50%" stopColor="#22D3EE" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#22D3EE" stopOpacity="0.1" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M-40 220 C 260 220, 320 340, 560 340 L 960 340 C 1140 340, 1220 240, 1480 240"
-          stroke="url(#lane-violet)"
-          strokeWidth="2"
-          strokeDasharray="8 12"
-        />
-        <path
-          d="M220 265 C 320 265, 360 480, 520 480 L 820 480 C 940 480, 1000 340, 1100 340"
-          stroke="url(#lane-cyan)"
-          strokeWidth="1.5"
-          strokeDasharray="8 12"
-        />
-        <path
-          d="M480 340 C 560 340, 620 630, 780 630 L 1140 630 C 1260 630, 1320 460, 1480 460"
-          stroke="url(#lane-violet)"
-          strokeWidth="1.5"
-          strokeDasharray="8 12"
-        />
-        <circle cx="220" cy="265" r="6" fill="#8B5CF6" opacity="0.55" />
-        <circle cx="560" cy="340" r="7" fill="#8B5CF6" opacity="0.6" />
-        <circle cx="520" cy="480" r="5" fill="#22D3EE" opacity="0.5" />
-        <circle cx="820" cy="480" r="5" fill="#22D3EE" opacity="0.5" />
-        <circle cx="1100" cy="340" r="8" fill="#8B5CF6" opacity="0.65" />
-        <circle cx="780" cy="630" r="6" fill="#8B5CF6" opacity="0.55" />
-        <circle cx="1140" cy="630" r="6" fill="#22D3EE" opacity="0.5" />
-      </svg>
-
+    <div className="relative min-h-screen flex flex-col overflow-hidden bg-transparent">
       {/* Top Navigation */}
       <header className="relative z-10 w-full max-w-6xl mx-auto px-gutter-lg lg:px-page-margin py-gutter-lg flex items-center justify-between">
         <Link
           href="/"
           className="inline-flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet rounded-md"
         >
-          <span className="w-9 h-9 rounded-md bg-primary-container border border-electric-violet/50 flex items-center justify-center text-on-primary-container">
+          <span className="w-9 h-9 rounded-lg bg-white/[0.06] backdrop-blur-md border border-white/[0.1] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] flex items-center justify-center text-electric-violet">
             <span
               className="material-symbols-outlined text-title-md"
               aria-hidden="true"
@@ -142,7 +99,7 @@ export function LandingView({ sampleRepos }: LandingViewProps) {
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="inline-flex items-center gap-3 px-3.5 py-2 rounded-md bg-surface-container-low/80 backdrop-blur-md border border-outline-variant text-on-surface-variant hover:text-on-surface hover:border-electric-violet transition-colors duration-state-change"
+            className="tile-interactive inline-flex items-center gap-3 px-3.5 py-2 rounded-lg bg-white/[0.04] backdrop-blur-md border border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)] text-on-surface-variant hover:text-on-surface hover:bg-white/[0.07] hover:border-white/[0.16]"
           >
             <span
               className="material-symbols-outlined text-body-md"
@@ -153,26 +110,26 @@ export function LandingView({ sampleRepos }: LandingViewProps) {
             <span className="font-body text-body-sm">
               Jump to repo or command
             </span>
-            <kbd className="px-1.5 py-0.5 rounded-sm bg-surface-container-high border border-outline-variant font-mono text-mono-sm text-on-surface-variant">
+            <kbd className="px-1.5 py-0.5 rounded-sm bg-white/[0.06] border border-white/[0.08] font-mono text-mono-sm text-on-surface-variant">
               ⌘K
             </kbd>
           </button>
           <Link
             href="/explorer"
-            className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-md bg-surface-container/80 backdrop-blur-md border border-outline-variant text-on-surface font-label text-label-lg hover:border-electric-violet transition-colors duration-state-change"
+            className="tile-interactive hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white/[0.04] backdrop-blur-md border border-white/[0.08] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)] text-on-surface font-label text-label-lg hover:bg-white/[0.07] hover:border-white/[0.16]"
           >
-            <span>Open Demo</span>
+            <span>Open Explorer</span>
           </Link>
         </div>
       </header>
 
       {/* Hero Content */}
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-gutter-lg py-section max-w-4xl mx-auto w-full text-center gap-gutter-xl">
-        <div className="flex flex-col items-center gap-gutter-md">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-low/90 backdrop-blur-md border border-outline-variant">
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-gutter-lg py-section max-w-5xl mx-auto w-full text-center gap-gutter-xl">
+        <div className="flex flex-col items-center gap-gutter-md animate-view-enter">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.045] backdrop-blur-md border border-white/[0.09] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">
             <span className="w-2 h-2 rounded-full bg-secondary" />
             <span className="font-mono text-mono-sm text-secondary">
-              v2.4 • Interactive Commit &amp; Module Intelligence
+              Interactive Commit &amp; Module Intelligence
             </span>
           </div>
 
@@ -181,24 +138,24 @@ export function LandingView({ sampleRepos }: LandingViewProps) {
           </h1>
 
           <p className="font-body text-body-md text-on-surface-variant text-pretty max-w-xl">
-            Paste a repository URL to map commit lineages, inspect module
-            dependencies, and ask questions backed by clickable commit-hash
-            citations.
+            Paste a public GitHub URL to map real commit lineages, inspect
+            module dependencies, and ask questions backed by clickable commit
+            and file citations.
           </p>
         </div>
 
         {/* Glowing Border URL Input */}
         <form
           onSubmit={handleSubmit}
-          className="w-full max-w-2xl flex flex-col gap-3"
+          className="w-full max-w-2xl flex flex-col gap-3 animate-view-stagger-1"
           noValidate
         >
-          <div className="relative p-px rounded-lg">
+          <div className="relative p-px rounded-xl">
             <div
-              className="pointer-events-none absolute inset-0 rounded-lg bg-gradient-to-r from-electric-violet via-secondary to-electric-violet opacity-75"
+              className="pointer-events-none absolute inset-0 rounded-xl bg-gradient-to-r from-electric-violet/70 via-secondary/70 to-electric-violet/70 opacity-75"
               aria-hidden="true"
             />
-            <div className="relative flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-lg bg-surface-container-low/95 backdrop-blur-md">
+            <div className="relative flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-xl bg-[#0D0E16]/85 backdrop-blur-xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
               <div className="relative flex-1 flex items-center">
                 <span
                   className="material-symbols-outlined absolute left-3.5 text-on-surface-variant text-title-md pointer-events-none"
@@ -215,12 +172,12 @@ export function LandingView({ sampleRepos }: LandingViewProps) {
                   }}
                   placeholder="https://github.com/owner/repository"
                   aria-label="GitHub repository URL"
-                  className="w-full pl-11 pr-3 py-3 rounded-md bg-transparent border-0 text-on-surface font-mono text-mono-md placeholder:text-on-surface-variant focus:ring-0 focus:outline-none"
+                  className="w-full pl-11 pr-3 py-3 rounded-lg bg-transparent border-0 text-on-surface font-mono text-mono-md placeholder:text-on-surface-variant focus:ring-0 focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet transition-colors duration-state-change ease-state-change shrink-0"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-gradient-to-r from-electric-violet to-secondary text-on-primary font-label text-label-lg hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet transition-opacity duration-state-change ease-state-change shrink-0"
               >
                 <span
                   className="material-symbols-outlined text-title-md"
@@ -269,14 +226,43 @@ export function LandingView({ sampleRepos }: LandingViewProps) {
           </div>
         </form>
 
-        {/* Sample Repositories */}
-        <section className="w-full max-w-3xl flex flex-col gap-3 text-left">
+        {/* Deterministic Portfolio-Inspired Capability Tiles */}
+        <section
+          aria-label="Core capabilities"
+          className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-3 gap-gutter-md text-left animate-view-stagger-2"
+        >
+          {CAPABILITY_TILES.map((tile) => (
+            <GlassPanel
+              key={tile.id}
+              interactive
+              className="p-5 flex flex-col gap-2.5"
+            >
+              <div className="flex items-center gap-2.5">
+                <span
+                  className={`material-symbols-outlined text-title-md ${tile.accent}`}
+                  aria-hidden="true"
+                >
+                  {tile.icon}
+                </span>
+                <h2 className="font-title text-title-sm text-on-surface">
+                  {tile.title}
+                </h2>
+              </div>
+              <p className="font-body text-body-sm text-on-surface-variant leading-relaxed">
+                {tile.description}
+              </p>
+            </GlassPanel>
+          ))}
+        </section>
+
+        {/* Sample Repositories (Strict Deterministic Order) */}
+        <section className="w-full max-w-4xl flex flex-col gap-3 text-left animate-view-stagger-3">
           <div className="flex items-center justify-between px-1">
             <h2 className="font-label text-label-sm text-on-surface-variant">
               Popular repositories to inspect
             </h2>
             <span className="font-mono text-mono-sm text-on-surface-variant">
-              Instant cached index
+              Instant local cache
             </span>
           </div>
 
@@ -285,19 +271,24 @@ export function LandingView({ sampleRepos }: LandingViewProps) {
               <Link
                 key={sample.fullName}
                 href={`/analyze?repo=${encodeURIComponent(sample.url)}`}
-                className="h-full p-5 rounded-lg bg-surface-container-low/80 backdrop-blur-md border border-outline-variant hover:border-electric-violet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet transition-colors duration-state-change flex flex-col justify-between gap-3"
+                className="block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet"
               >
-                <header className="flex items-center justify-between gap-2">
-                  <h3 className="font-mono text-mono-md text-on-surface truncate">
-                    {sample.fullName}
-                  </h3>
-                  <span className="font-mono text-mono-sm text-secondary shrink-0">
-                    {sample.language}
-                  </span>
-                </header>
-                <p className="font-body text-body-sm text-on-surface-variant">
-                  {sample.description}
-                </p>
+                <GlassPanel
+                  interactive
+                  className="h-full p-5 flex flex-col justify-between gap-3"
+                >
+                  <header className="flex items-center justify-between gap-2">
+                    <h3 className="font-mono text-mono-md text-on-surface truncate">
+                      {sample.fullName}
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.08] font-mono text-mono-sm text-secondary shrink-0">
+                      {sample.language}
+                    </span>
+                  </header>
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    {sample.description}
+                  </p>
+                </GlassPanel>
               </Link>
             ))}
           </div>

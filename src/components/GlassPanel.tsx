@@ -7,12 +7,13 @@ interface GlassPanelProps {
   className?: string;
   /** Visual emphasis variant. */
   variant?: "default" | "elevated" | "highlighted";
-  /** Enables snappy pop-up hover reaction for interactive tiles. */
+  /** Enables smooth lift hover reaction for interactive tiles. */
   interactive?: boolean;
 }
 
 /**
- * Sleek dark translucent surface with soft edge sheen and optional pop-up hover.
+ * Sleek dark translucent surface with soft top sheen, subtle border,
+ * and optional hover lift.
  */
 export function GlassPanel({
   children,
@@ -21,18 +22,18 @@ export function GlassPanel({
   interactive = false,
 }: GlassPanelProps) {
   const variantClasses = {
-    default: "bg-white/[0.035] border-white/[0.06]",
-    elevated: "bg-white/[0.05] border-white/[0.08]",
-    highlighted: "bg-primary-container/40 border-electric-violet/45",
+    default: "bg-white/[0.035] border-white/[0.07]",
+    elevated: "bg-white/[0.05] border-white/[0.09]",
+    highlighted: "bg-primary-container/35 border-electric-violet/40",
   }[variant];
 
   const interactiveClasses = interactive
-    ? "tile-interactive hover:bg-white/[0.06] hover:border-white/[0.14]"
+    ? "tile-interactive hover:bg-white/[0.06] hover:border-white/[0.15]"
     : "";
 
   return (
     <div
-      className={`backdrop-blur-md border rounded-xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] ${variantClasses} ${interactiveClasses} ${className}`}
+      className={`backdrop-blur-md border rounded-xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.07)] ${variantClasses} ${interactiveClasses} ${className}`}
     >
       {children}
     </div>

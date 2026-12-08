@@ -523,13 +523,19 @@ export function ExplorerView() {
                           strokeWidth="2"
                         />
                       )}
-                      {isMerge && (
-                        <path
-                          d={`M48 40 C 48 22, ${laneX} 28, ${laneX} 20`}
-                          stroke="#22D3EE"
-                          strokeWidth="2"
-                        />
-                      )}
+                      {isMerge &&
+                        commit.parents.slice(1).map((parentHash, pIdx) => {
+                          const parentX = Math.min(72, 42 + pIdx * 14);
+                          return (
+                            <path
+                              key={parentHash}
+                              d={`M${parentX} 40 C ${parentX} 22, ${laneX} 28, ${laneX} 20`}
+                              stroke="#22D3EE"
+                              strokeWidth="2"
+                              opacity="0.9"
+                            />
+                          );
+                        })}
                       <circle
                         cx={laneX}
                         cy="20"
@@ -627,13 +633,40 @@ export function ExplorerView() {
               <h2 className="font-headline text-headline-md text-on-surface">
                 {activeCommit.message}
               </h2>
-              <div className="flex items-center gap-3 font-body text-body-sm text-on-surface-variant">
+              <div className="flex items-center gap-3 font-body text-body-sm text-on-surface-variant flex-wrap">
                 <span className="text-on-surface">{activeCommit.author}</span>
                 <span>•</span>
                 <span className="font-mono text-mono-sm tabular-nums">
                   {activeCommit.date}
                 </span>
               </div>
+              {activeCommit.parents.length > 0 && (
+                <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                  <span className="font-mono text-mono-sm text-on-surface-variant">
+                    {activeCommit.parents.length > 1 ? "Parents:" : "Parent:"}
+                  </span>
+                  {activeCommit.parents.map((pHash) => {
+                    const hasParentInList = commits.some((c) => c.hash === pHash);
+                    return hasParentInList ? (
+                      <button
+                        key={pHash}
+                        type="button"
+                        onClick={() => setSelectedHash(pHash)}
+                        className="px-1.5 py-0.5 rounded-sm bg-surface-container border border-outline-variant hover:border-secondary font-mono text-mono-sm text-secondary transition-colors"
+                      >
+                        {pHash.slice(0, 7)}
+                      </button>
+                    ) : (
+                      <span
+                        key={pHash}
+                        className="px-1.5 py-0.5 rounded-sm bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface-variant"
+                      >
+                        {pHash.slice(0, 7)}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Commit Message Body */}

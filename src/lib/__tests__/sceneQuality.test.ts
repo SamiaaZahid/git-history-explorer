@@ -1,39 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
-  getCanvasConfigForQuality,
-  isValidSceneQuality,
-  resolveEffectiveQuality,
+  getAmbientCanvasConfig,
+  isAmbientSceneEnabled,
 } from "../sceneQuality";
 
-describe("Scene quality settings and reduced-motion fallback", () => {
-  it("validates quality tiers (high, low, off)", () => {
-    expect(isValidSceneQuality("high")).toBe(true);
-    expect(isValidSceneQuality("low")).toBe(true);
-    expect(isValidSceneQuality("off")).toBe(true);
-    expect(isValidSceneQuality("ultra")).toBe(false);
-    expect(isValidSceneQuality(null)).toBe(false);
+describe("Ambient 3D scene activation and reduced-motion fallback", () => {
+  it("keeps 3D active when WebGL is supported and reduced motion is off", () => {
+    expect(isAmbientSceneEnabled(false, true)).toBe(true);
   });
 
-  it("forces effective quality to off when prefers-reduced-motion or no WebGL", () => {
-    expect(resolveEffectiveQuality("high", false, true)).toBe("high");
-    expect(resolveEffectiveQuality("low", false, true)).toBe("low");
-    expect(resolveEffectiveQuality("off", false, true)).toBe("off");
-    expect(resolveEffectiveQuality("high", true, true)).toBe("off");
-    expect(resolveEffectiveQuality("high", false, false)).toBe("off");
+  it("disables 3D when prefers-reduced-motion is enabled or WebGL is unavailable", () => {
+    expect(isAmbientSceneEnabled(true, true)).toBe(false);
+    expect(isAmbientSceneEnabled(false, false)).toBe(false);
+    expect(isAmbientSceneEnabled(true, false)).toBe(false);
   });
 
-  it("returns appropriate DPR and antialias config per quality tier", () => {
-    expect(getCanvasConfigForQuality("high")).toEqual({
+  it("returns appropriate DPR and antialias config when enabled or disabled", () => {
+    expect(getAmbientCanvasConfig(true)).toEqual({
       enabled: true,
       dpr: [1, 1.5],
       antialias: true,
     });
-    expect(getCanvasConfigForQuality("low")).toEqual({
-      enabled: true,
-      dpr: [1, 1],
-      antialias: false,
-    });
-    expect(getCanvasConfigForQuality("off")).toEqual({
+    expect(getAmbientCanvasConfig(false)).toEqual({
       enabled: false,
       dpr: [1, 1],
       antialias: false,
