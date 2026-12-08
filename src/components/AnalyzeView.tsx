@@ -228,11 +228,11 @@ export function AnalyzeView() {
           <button
             type="button"
             onClick={() =>
-              router.push(`/explorer?id=${encodeURIComponent(cacheId)}`)
+              router.push(`/overview?id=${encodeURIComponent(cacheId)}`)
             }
             className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change"
           >
-            Open Explorer
+            Start Here
           </button>
         )}
       </header>
@@ -390,16 +390,16 @@ export function AnalyzeView() {
                 {cacheId && (
                   <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
                     <Link
-                      href={`/modules?id=${encodeURIComponent(cacheId)}`}
+                      href={`/explorer?id=${encodeURIComponent(cacheId)}`}
                       className="px-4 py-2 rounded-md bg-surface-container border border-outline-variant font-label text-label-lg text-on-surface hover:border-electric-violet transition-colors duration-state-change"
                     >
-                      View Module Map
+                      Go to History
                     </Link>
                     <Link
-                      href={`/explorer?id=${encodeURIComponent(cacheId)}`}
+                      href={`/overview?id=${encodeURIComponent(cacheId)}`}
                       className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change"
                     >
-                      Open Commit Explorer
+                      Start Here (Overview)
                     </Link>
                   </div>
                 )}

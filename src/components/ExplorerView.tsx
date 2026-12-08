@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { HelpTooltip } from "@/components/HelpTooltip";
 import { useActiveRepoId } from "@/lib/useActiveRepoId";
 import type { Branch, Commit, CommitDetail } from "@/lib/types";
 
@@ -33,6 +34,8 @@ export function ExplorerView() {
   const [selectedBranch, setSelectedBranch] = useState<string>("all");
   const [selectedAuthor, setSelectedAuthor] = useState<string>("all");
   const [searchText, setSearchText] = useState<string>("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(false);
   const [selectedHash, setSelectedHash] = useState<string>("");
   const [copied, setCopied] = useState(false);
 
@@ -253,63 +256,152 @@ export function ExplorerView() {
     <div className="flex-1 flex flex-col lg:flex-row min-w-0 min-h-screen">
       {/* Centre: Interactive Commit Graph */}
       <main className="flex-1 flex flex-col min-w-0">
-        {/* Top Filter Bar */}
-        <header className="px-gutter-lg py-gutter-md border-b border-outline-variant bg-surface/80 backdrop-blur-md flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-headline text-headline-md text-on-surface mr-2">
-              Commit Graph
-            </h1>
-            <button
-              type="button"
-              onClick={() => setSelectedBranch("all")}
-              className={`px-3 py-1 rounded-full border font-mono text-mono-sm transition-colors duration-state-change ${
-                selectedBranch === "all"
-                  ? "bg-primary-container border-electric-violet/60 text-on-primary-container"
-                  : "bg-surface-container border-outline-variant text-on-surface-variant hover:text-on-surface"
-              }`}
-            >
-              All branches ({branches.length})
-            </button>
-            {branches.slice(0, 8).map((branch) => {
-              const isSelected = selectedBranch === branch.name;
-              return (
+        {/* Top Bar with Caption, Legend Toggle & Filters Popover */}
+        <header className="relative px-gutter-lg py-gutter-md border-b border-outline-variant bg-surface/80 backdrop-blur-md flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col gap-0.5">
+              <div className="flex items-center gap-2">
+                <h1 className="font-headline text-headline-md text-on-surface">
+                  History
+                </h1>
+                <HelpTooltip
+                  term="branch"
+                  explanation="A parallel line of development. Each color represents a separate branch."
+                />
+                <HelpTooltip
+                  term="merge"
+                  explanation="A commit that combines work from two or more branches back together."
+                />
+              </div>
+              <p className="font-body text-body-sm text-on-surface-variant">
+                Each dot is a commit. Lines connect a commit to the one before it.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setLegendOpen((prev) => !prev)}
+                className="px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface-variant hover:text-on-surface hover:border-secondary transition-colors duration-state-change"
+              >
+                {legendOpen ? "Hide legend" : "Legend"}
+              </button>
+
+              <div className="relative">
                 <button
-                  key={branch.name}
                   type="button"
-                  onClick={() => setSelectedBranch(branch.name)}
-                  className={`px-3 py-1 rounded-full border font-mono text-mono-sm transition-colors duration-state-change ${
-                    isSelected
-                      ? "bg-primary-container border-electric-violet/60 text-on-primary-container"
-                      : "bg-surface-container border-outline-variant text-on-surface-variant hover:text-on-surface"
-                  }`}
+                  onClick={() => setFiltersOpen((prev) => !prev)}
+                  aria-expanded={filtersOpen}
+                  className="px-3.5 py-1.5 rounded-md bg-surface-container border border-outline-variant font-label text-label-sm text-on-surface hover:border-electric-violet inline-flex items-center gap-1.5 transition-colors duration-state-change"
                 >
-                  {branch.name}
+                  <span
+                    className="material-symbols-outlined text-body-md"
+                    aria-hidden="true"
+                  >
+                    tune
+                  </span>
+                  <span>Filters</span>
+                  {(selectedBranch !== "all" ||
+                    selectedAuthor !== "all" ||
+                    searchText.trim() !== "") && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-electric-violet text-white font-mono text-[10px]">
+                      Active
+                    </span>
+                  )}
                 </button>
-              );
-            })}
-            <select
-              aria-label="Filter by author"
-              value={selectedAuthor}
-              onChange={(e) => setSelectedAuthor(e.target.value)}
-              className="px-3 py-1 rounded-full bg-surface-container border border-outline-variant text-on-surface-variant font-mono text-mono-sm focus:border-electric-violet focus:ring-0"
-            >
-              <option value="all">Author: All</option>
-              {authors.map((author) => (
-                <option key={author} value={author}>
-                  {author}
-                </option>
-              ))}
-            </select>
+
+                {filtersOpen && (
+                  <div className="absolute right-0 mt-2 w-80 p-4 rounded-lg bg-surface-container-high border border-electric-violet/50 shadow-2xl z-30 flex flex-col gap-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-label text-label-sm text-on-surface">
+                        Filter History
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedBranch("all");
+                          setSelectedAuthor("all");
+                          setSearchText("");
+                        }}
+                        className="font-mono text-mono-sm text-secondary hover:underline"
+                      >
+                        Reset
+                      </button>
+                    </div>
+
+                    <label className="flex flex-col gap-1">
+                      <span className="font-mono text-mono-sm text-on-surface-variant">
+                        Search message, hash, or file
+                      </span>
+                      <input
+                        type="search"
+                        value={searchText}
+                        onChange={(e) => setSearchText(e.target.value)}
+                        placeholder="e.g. auth, fix, README..."
+                        className="px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface focus:border-electric-violet focus:outline-none"
+                      />
+                    </label>
+
+                    <label className="flex flex-col gap-1">
+                      <span className="font-mono text-mono-sm text-on-surface-variant">
+                        Branch
+                      </span>
+                      <select
+                        value={selectedBranch}
+                        onChange={(e) => setSelectedBranch(e.target.value)}
+                        className="px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant text-on-surface font-mono text-mono-sm focus:border-electric-violet focus:outline-none"
+                      >
+                        <option value="all">All branches ({branches.length})</option>
+                        {branches.map((b) => (
+                          <option key={b.name} value={b.name}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="flex flex-col gap-1">
+                      <span className="font-mono text-mono-sm text-on-surface-variant">
+                        Author
+                      </span>
+                      <select
+                        aria-label="Filter by author"
+                        value={selectedAuthor}
+                        onChange={(e) => setSelectedAuthor(e.target.value)}
+                        className="px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant text-on-surface font-mono text-mono-sm focus:border-electric-violet focus:outline-none"
+                      >
+                        <option value="all">All authors ({authors.length})</option>
+                        {authors.map((author) => (
+                          <option key={author} value={author}>
+                            {author}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
 
-          <input
-            type="search"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            placeholder="Search message, hash, file..."
-            aria-label="Search commits"
-            className="px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface placeholder:text-on-surface-variant focus:border-electric-violet focus:ring-0"
-          />
+          {legendOpen && (
+            <div className="pt-2 border-t border-outline-variant/60 flex flex-wrap items-center gap-4 font-mono text-mono-sm text-on-surface-variant">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-electric-violet" />
+                Default branch lane
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-secondary" />
+                Feature branch / selected commit
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="px-1.5 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant text-[10px]">
+                  Merge
+                </span>
+                Combines 2+ parent commits
+              </span>
+            </div>
+          )}
         </header>
 
         {/* Graph Canvas */}

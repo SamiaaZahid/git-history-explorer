@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { subscribeAskDrawer } from "@/lib/askDrawerBus";
 import type { Citation } from "@/lib/types";
 
 interface CommitCatWidgetProps {
@@ -79,6 +80,15 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    return subscribeAskDrawer(({ question }) => {
+      setOpen(true);
+      if (question) {
+        void submitQuestion(question);
+      }
+    });
+  });
 
   return (
     <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">

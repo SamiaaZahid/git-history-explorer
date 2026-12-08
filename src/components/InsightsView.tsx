@@ -12,12 +12,19 @@ import type {
   RepoSummary,
 } from "@/lib/types";
 
+interface CoChangePair {
+  fileA: string;
+  fileB: string;
+  count: number;
+}
+
 interface InsightsPayload {
   repo: RepoSummary;
   hotspots: HotspotFile[];
   contributors: ContributorStat[];
   commitActivity: CommitActivityPoint[];
   languages: LanguageBreakdown[];
+  coChanges?: CoChangePair[];
 }
 
 const LANG_BAR_CLASS: Record<LanguageBreakdown["color"], string> = {
@@ -36,6 +43,7 @@ export function InsightsView() {
   const [data, setData] = useState<InsightsPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [legendOpen, setLegendOpen] = useState(false);
 
   useEffect(() => {
     if (!repoId) return;
@@ -129,24 +137,50 @@ export function InsightsView() {
     );
   }
 
-  const { repo, hotspots, contributors, commitActivity, languages } = data;
+  const { repo, hotspots, contributors, commitActivity, languages, coChanges = [] } = data;
   const maxChurn = Math.max(...hotspots.map((h) => h.churnCommits), 1);
   const maxActivity = Math.max(...commitActivity.map((a) => a.commits), 1);
 
   return (
     <main className="flex-1 flex flex-col min-w-0 min-h-screen">
-      <header className="px-gutter-lg py-gutter-md border-b border-outline-variant bg-surface/80 backdrop-blur-md flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <h1 className="font-headline text-headline-md text-on-surface">
-            Repository Insights
-          </h1>
-          <span className="font-mono text-mono-sm text-secondary tabular-nums">
-            {repo.totalCommits.toLocaleString()} commits • {repo.totalFiles} files
-          </span>
+      <header className="px-gutter-lg py-gutter-md border-b border-outline-variant bg-surface/80 backdrop-blur-md flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-0.5">
+            <div className="flex items-center gap-3">
+              <h1 className="font-headline text-headline-md text-on-surface">
+                Insights
+              </h1>
+              <span className="font-mono text-mono-sm text-secondary tabular-nums">
+                {repo.totalCommits.toLocaleString()} commits • {repo.totalFiles} files
+              </span>
+            </div>
+            <p className="font-body text-body-sm text-on-surface-variant">
+              See which files change most often, which files change together, and who contributes.
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setLegendOpen((prev) => !prev)}
+              className="px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface-variant hover:text-on-surface hover:border-secondary transition-colors duration-state-change"
+            >
+              {legendOpen ? "Hide legend" : "Legend"}
+            </button>
+            <Link
+              href={`/modules?id=${encodeURIComponent(repoId)}`}
+              className="px-3.5 py-1.5 rounded-md bg-primary text-on-primary font-label text-label-sm hover:bg-electric-violet transition-colors duration-state-change"
+            >
+              Explore Structure
+            </Link>
+          </div>
         </div>
-        <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-          {repo.fullName}
-        </span>
+        {legendOpen && (
+          <div className="pt-2 border-t border-outline-variant/60 flex flex-wrap gap-4 font-mono text-mono-sm text-on-surface-variant">
+            <span>Hot files: files edited in the most commits</span>
+            <span>•</span>
+            <span>Change together: files frequently edited in the same commit</span>
+          </div>
+        )}
       </header>
 
       <div className="flex-1 p-gutter-lg max-w-6xl w-full mx-auto">
@@ -267,7 +301,50 @@ export function InsightsView() {
             </div>
           </GlassPanel>
 
-          {/* Bento 3: Contributors per Module (12 cols) */}
+          {/* Bento 3: Files That Change Together (12 cols) */}
+          <GlassPanel className="md:col-span-12 p-6 flex flex-col gap-4">
+            <header className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-title text-title-md text-on-surface">
+                  Files that change together
+                </h2>
+                <p className="font-body text-body-sm text-on-surface-variant">
+                  Pairs of files modified together in multiple commits
+                </p>
+              </div>
+              <Link
+                href={`/explorer?id=${encodeURIComponent(repoId)}`}
+                className="font-mono text-mono-sm text-secondary hover:underline"
+              >
+                Inspect History →
+              </Link>
+            </header>
+
+            {coChanges.length === 0 ? (
+              <p className="font-body text-body-sm text-on-surface-variant">
+                Not enough multi-file commits yet to detect recurring file pairs.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {coChanges.map((pair) => (
+                  <div
+                    key={`${pair.fileA}-${pair.fileB}`}
+                    className="p-3 rounded-md bg-surface-container border border-outline-variant flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 flex flex-col gap-0.5 font-mono text-mono-sm">
+                      <span className="text-on-surface truncate">{pair.fileA}</span>
+                      <span className="text-on-surface-variant truncate">+ {pair.fileB}</span>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-sm bg-primary-container border border-electric-violet/40 font-mono text-mono-sm text-on-primary-container shrink-0 tabular-nums">
+                      {pair.count}× together
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </GlassPanel>
+
+          {/* Bento 4: Contributors per Module (12 cols) */}
           <GlassPanel className="md:col-span-12 p-6 flex flex-col gap-5">
             <header className="flex flex-wrap items-center justify-between gap-3">
               <div>

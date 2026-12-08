@@ -8,12 +8,19 @@ import type {
   RepoSummary,
 } from "@/lib/types";
 
+export interface CoChangePair {
+  fileA: string;
+  fileB: string;
+  count: number;
+}
+
 export interface RepoInsightsData {
   repo: RepoSummary;
   hotspots: HotspotFile[];
   contributors: ContributorStat[];
   commitActivity: CommitActivityPoint[];
   languages: LanguageBreakdown[];
+  coChanges: CoChangePair[];
 }
 
 const LANG_COLORS: LanguageBreakdown["color"][] = [
@@ -166,11 +173,33 @@ export function computeRepoInsights(
     color: LANG_COLORS[idx % LANG_COLORS.length],
   }));
 
+  // 4. Files that change together (real co-change pairs across commits)
+  const pairCounts = new Map<string, CoChangePair>();
+  for (const c of commits) {
+    const files = [...new Set(c.files ?? [])].slice(0, 20).sort();
+    for (let i = 0; i < files.length; i += 1) {
+      for (let j = i + 1; j < files.length; j += 1) {
+        const key = `${files[i]}|||${files[j]}`;
+        const existing = pairCounts.get(key);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          pairCounts.set(key, { fileA: files[i], fileB: files[j], count: 1 });
+        }
+      }
+    }
+  }
+  const coChanges = Array.from(pairCounts.values())
+    .filter((p) => p.count >= 2)
+    .sort((a, b) => b.count - a.count || a.fileA.localeCompare(b.fileA))
+    .slice(0, 6);
+
   return {
     repo: summary,
     hotspots,
     contributors,
     commitActivity,
     languages,
+    coChanges,
   };
 }

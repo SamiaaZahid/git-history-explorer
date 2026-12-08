@@ -4,9 +4,12 @@ import type { ReactNode } from "react";
 import { Suspense, useEffect, useState } from "react";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CommitCatWidget } from "@/components/CommitCatWidget";
+import { GuidedTour } from "@/components/GuidedTour";
 import { Sidebar } from "@/components/Sidebar";
 import type { Module, RepoSummary } from "@/lib/types";
 import { useActiveRepoId } from "@/lib/useActiveRepoId";
+
+const TOUR_STORAGE_KEY = "git-explorer:tourDismissed";
 
 const EMPTY_REPO_SUMMARY: RepoSummary = {
   owner: "none",
@@ -26,8 +29,28 @@ const EMPTY_REPO_SUMMARY: RepoSummary = {
 function WorkspaceShell({ children }: { children: ReactNode }) {
   const { repoId } = useActiveRepoId();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const [repo, setRepo] = useState<RepoSummary>(EMPTY_REPO_SUMMARY);
   const [modules, setModules] = useState<Module[]>([]);
+
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem(TOUR_STORAGE_KEY)) {
+        setTourOpen(true);
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+  }, []);
+
+  const handleCloseTour = () => {
+    setTourOpen(false);
+    try {
+      localStorage.setItem(TOUR_STORAGE_KEY, "1");
+    } catch {
+      // Ignore storage errors.
+    }
+  };
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -112,6 +135,7 @@ function WorkspaceShell({ children }: { children: ReactNode }) {
         repo={repo}
         repoId={repoId}
         onOpenCommandPalette={() => setPaletteOpen(true)}
+        onOpenTour={() => setTourOpen(true)}
       />
 
       <div className="relative z-10 flex-1 flex flex-col min-w-0 min-h-screen">
@@ -125,6 +149,8 @@ function WorkspaceShell({ children }: { children: ReactNode }) {
         repoId={repoId}
         modules={modules}
       />
+
+      <GuidedTour open={tourOpen} onClose={handleCloseTour} />
 
       <CommitCatWidget
         repoId={repoId}
