@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CommitCatWidget } from "@/components/CommitCatWidget";
 import { GlassPanel } from "@/components/GlassPanel";
+import { IntroSplash } from "@/components/IntroSplash";
 import type { SampleRepo } from "@/lib/types";
 
 interface LandingViewProps {
@@ -76,6 +77,7 @@ export function LandingView({ sampleRepos }: LandingViewProps) {
 
   return (
     <div className="relative min-h-screen flex flex-col overflow-hidden bg-transparent">
+      <IntroSplash />
       {/* Top Navigation */}
       <header className="relative z-10 w-full max-w-6xl mx-auto px-gutter-lg lg:px-page-margin py-gutter-lg flex items-center justify-between">
         <Link

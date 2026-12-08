@@ -15,17 +15,6 @@ interface NeuralNodeDef {
   phase: number;
 }
 
-interface FloatingCircleDef {
-  basePos: [number, number, number];
-  radius: number;
-  thickness: number;
-  color: string;
-  speed: number;
-  phase: number;
-  tiltX: number;
-  tiltY: number;
-}
-
 const NODE_COUNT = 28;
 const CONNECTION_MAX_DIST = 2.75;
 const DUST_COUNT = 110;
@@ -33,16 +22,14 @@ const DUST_COUNT = 110;
 const _tmpVec = new THREE.Vector3();
 
 /**
- * Universal continuous infinite-loop 3D neural network + large spaced-out moving circles
- * with smooth cursor reactivity (tilt/shift, nearest-node highlight, and circle response).
+ * Universal continuous infinite-loop 3D neural network
+ * with smooth cursor reactivity (tilt/shift and nearest-node highlight).
  * Pauses automatically when the browser tab is hidden.
  */
 export function Ambient3DBackground({ tabVisible }: Ambient3DBackgroundProps) {
   const rootGroupRef = useRef<THREE.Group>(null);
-  const circlesGroupRef = useRef<THREE.Group>(null);
   const dustRef = useRef<THREE.Points>(null);
   const nodeMeshRefs = useRef<Array<THREE.Mesh | null>>([]);
-  const circleMeshRefs = useRef<Array<THREE.Mesh | null>>([]);
   const pointerRef = useRef({ x: 0, y: 0 });
   const smoothPointerRef = useRef({ x: 0, y: 0 });
 
@@ -101,63 +88,6 @@ export function Ambient3DBackground({ tabVisible }: Ambient3DBackgroundProps) {
     return { neuralNodes: nodes, networkEdgeGeo: edgeGeo };
   }, []);
 
-  // Large spaced-out moving circles at distinct positions and depths (no spirals)
-  const circles = useMemo<FloatingCircleDef[]>(
-    () => [
-      {
-        basePos: [-2.9, 1.35, -2.4],
-        radius: 1.35,
-        thickness: 0.018,
-        color: "#22D3EE",
-        speed: 0.22,
-        phase: 0.0,
-        tiltX: 0.35,
-        tiltY: 0.25,
-      },
-      {
-        basePos: [2.85, -1.1, -2.6],
-        radius: 1.55,
-        thickness: 0.02,
-        color: "#8B5CF6",
-        speed: 0.18,
-        phase: 1.4,
-        tiltX: -0.28,
-        tiltY: -0.32,
-      },
-      {
-        basePos: [0.2, 0.2, -3.1],
-        radius: 2.15,
-        thickness: 0.016,
-        color: "#A78BFA",
-        speed: 0.14,
-        phase: 2.7,
-        tiltX: 0.18,
-        tiltY: -0.2,
-      },
-      {
-        basePos: [-2.4, -1.55, -2.0],
-        radius: 1.05,
-        thickness: 0.015,
-        color: "#38BDF8",
-        speed: 0.26,
-        phase: 3.9,
-        tiltX: -0.4,
-        tiltY: 0.3,
-      },
-      {
-        basePos: [2.45, 1.55, -2.2],
-        radius: 1.15,
-        thickness: 0.015,
-        color: "#22D3EE",
-        speed: 0.24,
-        phase: 5.1,
-        tiltX: 0.32,
-        tiltY: -0.38,
-      },
-    ],
-    []
-  );
-
   // Ambient floating particles
   const dustGeo = useMemo(() => {
     const positions = new Float32Array(DUST_COUNT * 3);
@@ -207,32 +137,6 @@ export function Ambient3DBackground({ tabVisible }: Ambient3DBackgroundProps) {
       );
     }
 
-    // Large spaced-out moving circles: infinite drift + cursor tilt/shift
-    if (circlesGroupRef.current) {
-      circlesGroupRef.current.rotation.y = THREE.MathUtils.lerp(
-        circlesGroupRef.current.rotation.y,
-        sp.x * 0.14,
-        0.05
-      );
-      circlesGroupRef.current.rotation.x = THREE.MathUtils.lerp(
-        circlesGroupRef.current.rotation.x,
-        -sp.y * 0.1,
-        0.05
-      );
-    }
-
-    for (let i = 0; i < circles.length; i += 1) {
-      const mesh = circleMeshRefs.current[i];
-      if (!mesh) continue;
-      const c = circles[i];
-      mesh.position.x =
-        c.basePos[0] + Math.sin(t * c.speed + c.phase) * 0.35 + sp.x * 0.18;
-      mesh.position.y =
-        c.basePos[1] + Math.cos(t * c.speed * 0.9 + c.phase) * 0.28 + sp.y * 0.14;
-      mesh.rotation.x = c.tiltX + Math.sin(t * c.speed * 0.7 + c.phase) * 0.15;
-      mesh.rotation.y = c.tiltY + Math.cos(t * c.speed * 0.6 + c.phase) * 0.18;
-    }
-
     // Nearest-node highlight & organic breathing pulse
     const cursorWorldX = sp.x * 3.8;
     const cursorWorldY = sp.y * 2.3;
@@ -268,23 +172,6 @@ export function Ambient3DBackground({ tabVisible }: Ambient3DBackgroundProps) {
       <ambientLight intensity={0.7} />
       <pointLight position={[3, 3, 2]} intensity={1.2} color="#8B5CF6" />
       <pointLight position={[-3, -2, 2]} intensity={1.0} color="#22D3EE" />
-
-      {/* Large spaced-out moving circles */}
-      <group ref={circlesGroupRef}>
-        {circles.map((c, idx) => (
-          <mesh
-            key={idx}
-            ref={(el) => {
-              circleMeshRefs.current[idx] = el;
-            }}
-            position={c.basePos}
-            rotation={[c.tiltX, c.tiltY, 0]}
-          >
-            <torusGeometry args={[c.radius, c.thickness, 12, 72]} />
-            <meshBasicMaterial color={c.color} transparent opacity={0.26} />
-          </mesh>
-        ))}
-      </group>
 
       {/* 3D Neural Network */}
       <group ref={rootGroupRef}>

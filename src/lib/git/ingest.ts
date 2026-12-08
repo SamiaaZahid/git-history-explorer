@@ -50,6 +50,38 @@ export interface CachedRepoManifest {
 }
 
 const CACHE_ROOT = path.join(process.cwd(), ".cache", "repos");
+const manifestMemoryCache = new Map<string, CachedRepoManifest>();
+const MAX_MANIFEST_CACHE = 20;
+
+const IGNORED_TRACKED_SEGMENTS = new Set([
+  "node_modules",
+  ".next",
+  ".nuxt",
+  ".svelte-kit",
+  ".turbo",
+  ".vercel",
+  "dist",
+  "build",
+  "out",
+  "target",
+  "__pycache__",
+  ".venv",
+  "venv",
+  "vendor",
+  ".cache",
+  "coverage",
+]);
+
+function setManifestMemoryCache(
+  cacheKey: string,
+  manifest: CachedRepoManifest
+): void {
+  if (manifestMemoryCache.size >= MAX_MANIFEST_CACHE) {
+    const oldest = manifestMemoryCache.keys().next().value;
+    if (oldest) manifestMemoryCache.delete(oldest);
+  }
+  manifestMemoryCache.set(cacheKey, manifest);
+}
 
 export function getRepoDir(cacheKey: string): string {
   return path.join(CACHE_ROOT, cacheKey);
@@ -62,11 +94,18 @@ function getManifestPath(cacheKey: string): string {
 export async function readCachedManifest(
   cacheKey: string
 ): Promise<CachedRepoManifest | null> {
+  const mem = manifestMemoryCache.get(cacheKey);
+  if (mem) return mem;
+
   try {
     const raw = await fsp.readFile(getManifestPath(cacheKey), "utf8");
-    return JSON.parse(raw) as CachedRepoManifest;
+    const parsed = JSON.parse(raw) as CachedRepoManifest;
+    setManifestMemoryCache(cacheKey, parsed);
+    return parsed;
   } catch {
-    return await readRepoManifestFromDb(cacheKey);
+    const fromDb = await readRepoManifestFromDb(cacheKey);
+    if (fromDb) setManifestMemoryCache(cacheKey, fromDb);
+    return fromDb;
   }
 }
 
@@ -74,6 +113,7 @@ async function writeCachedManifest(
   cacheKey: string,
   manifest: CachedRepoManifest
 ): Promise<void> {
+  setManifestMemoryCache(cacheKey, manifest);
   await fsp.mkdir(getRepoDir(cacheKey), { recursive: true });
   await fsp.writeFile(
     getManifestPath(cacheKey),
@@ -155,7 +195,13 @@ export function resolveDefaultBranchName(
 async function countTrackedFiles(repoDir: string): Promise<number> {
   try {
     const files = await git.listFiles({ fs, dir: repoDir });
-    return files.length;
+    let count = 0;
+    for (const file of files) {
+      const parts = file.split("/");
+      if (parts.some((p) => IGNORED_TRACKED_SEGMENTS.has(p))) continue;
+      count += 1;
+    }
+    return count;
   } catch {
     return 0;
   }

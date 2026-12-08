@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -17,6 +17,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { HelpTooltip } from "@/components/HelpTooltip";
 import { ModuleGraph3D } from "@/components/ModuleGraph3D";
+import { fetchJsonCached } from "@/lib/clientCache";
 import { useActiveRepoId } from "@/lib/useActiveRepoId";
 import { useAnimationsEnabled } from "@/lib/useAnimationsEnabled";
 import type { Dependency, Module } from "@/lib/types";
@@ -44,20 +45,22 @@ interface ModuleNodeData extends Record<string, unknown> {
   relationToSelected: "selected" | "dependsOn" | "usedBy" | "none";
 }
 
-function ModuleNode({ data }: NodeProps<Node<ModuleNodeData>>) {
+const ModuleNode = memo(function ModuleNode({
+  data,
+}: NodeProps<Node<ModuleNodeData>>) {
   const { module, isSelected, relationToSelected } = data;
 
-  const borderClass = isSelected
-    ? "bg-primary-container/90 border-electric-violet"
+  const surfaceClass = isSelected
+    ? "bg-[#171632]/92 border-electric-violet shadow-[0_0_24px_rgba(139,92,246,0.28),inset_0_1px_0_0_rgba(255,255,255,0.14)]"
     : relationToSelected === "dependsOn"
-    ? "bg-surface-container border-electric-violet/60"
+    ? "bg-[#0E101E]/88 border-electric-violet/70 shadow-[0_10px_28px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.09)]"
     : relationToSelected === "usedBy"
-    ? "bg-surface-container border-secondary/60"
-    : "bg-surface-container border-outline-variant hover:border-secondary";
+    ? "bg-[#0E101E]/88 border-secondary/70 shadow-[0_10px_28px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.09)]"
+    : "bg-[#0D0E1A]/85 border-white/[0.14] hover:border-secondary/70 shadow-[0_10px_28px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.08)]";
 
   return (
     <div
-      className={`w-56 p-3.5 rounded-lg border backdrop-blur-md transition-colors duration-state-change ${borderClass}`}
+      className={`w-56 p-3.5 rounded-xl border backdrop-blur-md transition-colors duration-state-change cursor-pointer ${surfaceClass}`}
     >
       <Handle
         type="target"
@@ -71,14 +74,14 @@ function ModuleNode({ data }: NodeProps<Node<ModuleNodeData>>) {
         >
           {module.name}
         </span>
-        <span className="px-1.5 py-0.5 rounded-sm bg-surface-container-high font-mono text-mono-sm text-secondary shrink-0">
+        <span className="px-1.5 py-0.5 rounded-sm bg-white/[0.07] border border-white/[0.08] font-mono text-mono-sm text-secondary shrink-0">
           {module.language}
         </span>
       </div>
       <p className="font-body text-body-sm text-on-surface-variant line-clamp-2 mb-2.5">
         {module.description}
       </p>
-      <div className="flex items-center justify-between font-mono text-mono-sm text-outline tabular-nums">
+      <div className="flex items-center justify-between font-mono text-mono-sm text-on-surface-variant/80 tabular-nums">
         <span>{module.fileCount} files</span>
         <span>{module.linesOfCode.toLocaleString()} loc</span>
       </div>
@@ -89,7 +92,7 @@ function ModuleNode({ data }: NodeProps<Node<ModuleNodeData>>) {
       />
     </div>
   );
-}
+});
 
 const nodeTypes = {
   moduleNode: ModuleNode,
@@ -114,6 +117,7 @@ export function ModuleMapView() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string>(initialSelected ?? "");
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [legendOpen, setLegendOpen] = useState(false);
 
   const [moduleDetail, setModuleDetail] = useState<ModuleDetailResponse | null>(
@@ -133,18 +137,14 @@ export function ModuleMapView() {
     setLoading(true);
     setError(null);
 
-    fetch(`/api/repo/${encodeURIComponent(repoId)}/modules`)
-      .then(async (res) => {
-        const data = (await res.json()) as {
-          modules?: Module[];
-          dependencies?: Dependency[];
-          message?: string;
-        };
-        if (!res.ok) {
-          throw new Error(data.message ?? "Failed to analyze modules.");
-        }
-        return data;
-      })
+    fetchJsonCached<{
+      modules?: Module[];
+      dependencies?: Dependency[];
+    }>(
+      `modules:${repoId}`,
+      `/api/repo/${encodeURIComponent(repoId)}/modules`,
+      "Failed to analyze modules."
+    )
       .then((data) => {
         if (cancelled) return;
         const mods = data.modules ?? [];
@@ -186,11 +186,11 @@ export function ModuleMapView() {
     let cancelled = false;
     setDetailLoading(true);
 
-    fetch(
+    fetchJsonCached<ModuleDetailResponse>(
+      `module-detail:${repoId}:${selectedModule.id}`,
       `/api/repo/${encodeURIComponent(repoId)}/modules/${encodeURIComponent(selectedModule.id)}`
     )
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: ModuleDetailResponse | null) => {
+      .then((data) => {
         if (!cancelled) setModuleDetail(data);
       })
       .catch(() => {
@@ -322,6 +322,34 @@ export function ModuleMapView() {
         .filter((m): m is Module => Boolean(m)),
     [usedByIds, moduleMap]
   );
+
+  const inspectedModule = useMemo(() => {
+    if (hoveredId) return moduleMap.get(hoveredId) ?? selectedModule;
+    return selectedModule;
+  }, [hoveredId, moduleMap, selectedModule]);
+
+  const inspectedCounts = useMemo(() => {
+    if (!inspectedModule) return { needs: 0, reliedBy: 0 };
+    let needs = 0;
+    let reliedBy = 0;
+    for (const d of dependencies) {
+      if (d.sourceId === inspectedModule.id) needs += 1;
+      if (d.targetId === inspectedModule.id) reliedBy += 1;
+    }
+    return { needs, reliedBy };
+  }, [dependencies, inspectedModule]);
+
+  const handleNodeClick = useCallback((_: unknown, node: Node) => {
+    setSelectedId(node.id);
+  }, []);
+
+  const handleNodeMouseEnter = useCallback((_: unknown, node: Node) => {
+    setHoveredId(node.id);
+  }, []);
+
+  const handleNodeMouseLeave = useCallback(() => {
+    setHoveredId(null);
+  }, []);
 
   if (resolving || loading) {
     return (
@@ -481,21 +509,56 @@ export function ModuleMapView() {
               animationsEnabled={animationsEnabled}
             />
           ) : (
-            <ReactFlow
-              nodes={nodes}
-              edges={edges}
-              nodeTypes={nodeTypes}
-              onNodeClick={(_, node) => setSelectedId(node.id)}
-              fitView
-              fitViewOptions={{ padding: 0.2 }}
-              proOptions={{ hideAttribution: true }}
-            >
-              <Background color="#262638" gap={24} size={1} />
-              <Controls
-                showInteractive={false}
-                className="!bg-surface-container !border-outline-variant [&>button]:!bg-surface-container [&>button]:!border-outline-variant [&>button]:!text-on-surface"
-              />
-            </ReactFlow>
+            <>
+              <ReactFlow
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={nodeTypes}
+                onNodeClick={handleNodeClick}
+                onNodeMouseEnter={handleNodeMouseEnter}
+                onNodeMouseLeave={handleNodeMouseLeave}
+                fitView
+                fitViewOptions={{ padding: 0.2 }}
+                proOptions={{ hideAttribution: true }}
+              >
+                <Background color="#262638" gap={24} size={1} />
+                <Controls
+                  showInteractive={false}
+                  className="!bg-[#0D0E1A]/85 !backdrop-blur-md !border-white/[0.14] [&>button]:!bg-transparent [&>button]:!border-white/[0.1] [&>button]:!text-on-surface"
+                />
+              </ReactFlow>
+              {inspectedModule && (
+                <div className="pointer-events-none absolute bottom-4 left-16 max-w-xs p-3.5 rounded-xl bg-[#0D0E1A]/90 border border-electric-violet/45 backdrop-blur-md shadow-[0_16px_40px_rgba(0,0,0,0.55),inset_0_1px_0_0_rgba(255,255,255,0.08)] flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                    <span className="px-2 py-0.5 rounded-full bg-secondary/15 border border-secondary/40 text-secondary capitalize">
+                      {inspectedModule.layer} module
+                    </span>
+                    <span className="text-on-surface-variant">
+                      {hoveredId ? "Hovered" : "Selected"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-mono-md text-on-surface font-medium truncate">
+                      {inspectedModule.name}
+                    </span>
+                    <span className="font-mono text-mono-sm text-secondary shrink-0">
+                      {inspectedModule.language}
+                    </span>
+                  </div>
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    {inspectedModule.fileCount} files •{" "}
+                    {inspectedModule.linesOfCode.toLocaleString()} loc • Needs{" "}
+                    <strong className="text-electric-violet">
+                      {inspectedCounts.needs}
+                    </strong>{" "}
+                    • Relied on by{" "}
+                    <strong className="text-secondary">
+                      {inspectedCounts.reliedBy}
+                    </strong>
+                  </p>
+                </div>
+              )}
+            </>
           )}
         </div>
       </main>

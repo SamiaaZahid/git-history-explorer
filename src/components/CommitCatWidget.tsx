@@ -133,6 +133,7 @@ function BlinkingCatFace({
 export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
   const { animationsEnabled, toggleAnimations } = useAnimationsEnabled();
   const [open, setOpen] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<DrawerMessage[]>([]);
   const [loading, setLoading] = useState(false);
@@ -254,11 +255,21 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
         />
       )}
 
-      <div className="fixed bottom-3 right-3 z-50 flex flex-col items-end gap-2 pointer-events-none">
+      <div
+        className={
+          open && isExpanded
+            ? "fixed inset-4 sm:inset-6 z-50 flex flex-col items-end gap-2 pointer-events-none"
+            : "fixed bottom-6 right-6 z-50 flex flex-col items-end gap-2 pointer-events-none"
+        }
+      >
         {open && (
           <section
             aria-label="Ask the repository drawer"
-            className="pointer-events-auto w-[340px] sm:w-[410px] max-h-[520px] rounded-2xl border border-white/[0.12] bg-[#0D0E18]/90 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.65),inset_0_1px_0_0_rgba(255,255,255,0.08)] flex flex-col overflow-hidden"
+            className={
+              isExpanded
+                ? "pointer-events-auto w-full h-full rounded-2xl border border-white/[0.14] bg-[#0D0E18]/95 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.72),inset_0_1px_0_0_rgba(255,255,255,0.08)] flex flex-col overflow-hidden"
+                : "pointer-events-auto w-[340px] sm:w-[410px] max-h-[520px] rounded-2xl border border-white/[0.12] bg-[#0D0E18]/90 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.65),inset_0_1px_0_0_rgba(255,255,255,0.08)] flex flex-col overflow-hidden"
+            }
           >
             {/* Cyan-to-Violet Gradient Drawer Header */}
             <header className="px-4 py-3 bg-gradient-to-r from-secondary/90 via-[#5B6CF9]/90 to-electric-violet/90 border-b border-white/15 flex items-center justify-between gap-2">
@@ -285,7 +296,28 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOpen(false)}
+                  onClick={() => setIsExpanded((prev) => !prev)}
+                  aria-label={
+                    isExpanded
+                      ? "Collapse chat drawer"
+                      : "Expand chat to full window"
+                  }
+                  title={isExpanded ? "Compact drawer" : "Full window"}
+                  className="w-7 h-7 rounded-md bg-black/25 border border-white/20 flex items-center justify-center text-white/90 hover:bg-black/40 transition-colors duration-state-change"
+                >
+                  <span
+                    className="material-symbols-outlined text-body-md"
+                    aria-hidden="true"
+                  >
+                    {isExpanded ? "close_fullscreen" : "open_in_full"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    setIsExpanded(false);
+                  }}
                   aria-label="Close Ask drawer"
                   className="w-7 h-7 rounded-md bg-black/25 border border-white/20 flex items-center justify-center text-white/90 hover:bg-black/40 transition-colors duration-state-change"
                 >
@@ -302,7 +334,9 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
             {/* Drawer Body with Isolated Inner Scroll */}
             <div
               onWheel={(e) => e.stopPropagation()}
-              className="flex-1 p-3.5 overflow-y-auto overscroll-contain flex flex-col gap-3 min-h-[220px] max-h-[340px]"
+              className={`flex-1 p-3.5 overflow-y-auto overscroll-contain flex flex-col gap-3 min-h-[220px] ${
+                isExpanded ? "max-h-none" : "max-h-[340px]"
+              }`}
             >
             {!repoId ? (
               <div className="flex-1 flex flex-col items-center justify-center text-center gap-2.5 py-6">

@@ -20,15 +20,21 @@ export interface RepoIngestionJob {
 
 const globalForJobs = globalThis as unknown as {
   __repoIngestionJobs?: Map<string, RepoIngestionJob>;
+  __activeJobsByRepo?: Map<string, RepoIngestionJob>;
 };
 
 const jobs = globalForJobs.__repoIngestionJobs ?? new Map<string, RepoIngestionJob>();
 globalForJobs.__repoIngestionJobs = jobs;
 
+const activeJobsByRepo =
+  globalForJobs.__activeJobsByRepo ?? new Map<string, RepoIngestionJob>();
+globalForJobs.__activeJobsByRepo = activeJobsByRepo;
+
 function emitJobEvent(job: RepoIngestionJob, event: IngestionProgressEvent): void {
   job.events.push(event);
   if (event.stage === "done" || event.stage === "error") {
     job.completed = true;
+    activeJobsByRepo.delete(job.fullName.toLowerCase());
   }
   for (const listener of job.listeners) {
     listener(event);
@@ -36,9 +42,16 @@ function emitJobEvent(job: RepoIngestionJob, event: IngestionProgressEvent): voi
 }
 
 /**
- * Creates a new ingestion job and begins cloning/indexing in the background.
+ * Creates a new ingestion job (or reuses an active in-flight job for the same repo)
+ * and begins cloning/indexing in the background.
  */
 export function startIngestionJob(url: string, fullName: string): RepoIngestionJob {
+  const repoKey = fullName.toLowerCase();
+  const existing = activeJobsByRepo.get(repoKey);
+  if (existing && !existing.completed) {
+    return existing;
+  }
+
   const id = crypto.randomUUID();
   const job: RepoIngestionJob = {
     id,
@@ -50,6 +63,7 @@ export function startIngestionJob(url: string, fullName: string): RepoIngestionJ
     createdAt: Date.now(),
   };
   jobs.set(id, job);
+  activeJobsByRepo.set(repoKey, job);
 
   void ingestRepository(url, (event) => {
     emitJobEvent(job, event);

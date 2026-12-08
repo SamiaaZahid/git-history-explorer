@@ -128,6 +128,53 @@ export function SceneProvider({ children }: { children: ReactNode }) {
             animationDelay: "-6s",
           }}
         />
+        {/* Clean corner circular accents (kept outside the neural network mesh) */}
+        <svg
+          viewBox="0 0 240 240"
+          className="absolute -top-24 -left-24 w-64 h-64 text-electric-violet/35 animate-corner-orbit"
+          fill="none"
+        >
+          <circle
+            cx="120"
+            cy="120"
+            r="96"
+            stroke="currentColor"
+            strokeWidth="1"
+            strokeDasharray="6 10"
+          />
+          <circle
+            cx="120"
+            cy="120"
+            r="68"
+            stroke="#22D3EE"
+            strokeOpacity="0.28"
+            strokeWidth="1"
+          />
+          <circle cx="120" cy="24" r="3" fill="#22D3EE" fillOpacity="0.7" />
+        </svg>
+        <svg
+          viewBox="0 0 240 240"
+          className="absolute -bottom-28 -right-28 w-72 h-72 text-secondary/30 animate-corner-orbit-reverse"
+          fill="none"
+        >
+          <circle
+            cx="120"
+            cy="120"
+            r="104"
+            stroke="currentColor"
+            strokeWidth="1"
+            strokeDasharray="4 12"
+          />
+          <circle
+            cx="120"
+            cy="120"
+            r="74"
+            stroke="#8B5CF6"
+            strokeOpacity="0.3"
+            strokeWidth="1"
+          />
+          <circle cx="224" cy="120" r="3" fill="#8B5CF6" fillOpacity="0.75" />
+        </svg>
         {mounted && sceneEnabled && (
           <SceneCanvasErrorBoundary>
             <LazyPersistentSceneCanvas enabled={sceneEnabled} />

@@ -44,16 +44,26 @@ const IGNORED_DIRS = new Set([
   ".git",
   "node_modules",
   ".next",
+  ".nuxt",
+  ".svelte-kit",
+  ".turbo",
+  ".vercel",
+  ".parcel-cache",
+  ".pytest_cache",
+  ".mypy_cache",
   "dist",
   "build",
   "out",
   "target",
+  "storybook-static",
   "__pycache__",
   ".venv",
   "venv",
   "vendor",
   ".cache",
   "coverage",
+  "tmp",
+  "logs",
 ]);
 
 const JS_TS_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"];
@@ -527,6 +537,17 @@ const inFlightModuleAnalyses = new Map<string, Promise<ModuleAnalysisResult>>();
  * Analyzes modules and real source-code import dependencies on the repository's default branch.
  * Structure is derived strictly from real folder organization and parsed imports—never from AI.
  */
+const moduleMemoryCache = new Map<string, ModuleAnalysisResult>();
+const MAX_MODULE_CACHE_ENTRIES = 12;
+
+function setModuleMemoryCache(key: string, value: ModuleAnalysisResult): void {
+  if (moduleMemoryCache.size >= MAX_MODULE_CACHE_ENTRIES) {
+    const oldestKey = moduleMemoryCache.keys().next().value;
+    if (oldestKey) moduleMemoryCache.delete(oldestKey);
+  }
+  moduleMemoryCache.set(key, value);
+}
+
 export async function analyzeRepositoryModules(
   repoDir: string,
   defaultBranch: string,
@@ -538,7 +559,12 @@ export async function analyzeRepositoryModules(
     defaultBranch
   );
 
-  const flightKey = `${cacheKey ?? repoDir}:${headSha}`;
+  const flightKey = `${cacheKey ?? repoDir}:${defaultBranch}:${headSha}`;
+  const memCached = moduleMemoryCache.get(flightKey);
+  if (memCached) {
+    return memCached;
+  }
+
   const existingFlight = inFlightModuleAnalyses.get(flightKey);
   if (existingFlight) {
     return existingFlight;
@@ -551,9 +577,14 @@ export async function analyzeRepositoryModules(
     headSha,
     commits,
     cacheKey
-  ).finally(() => {
-    inFlightModuleAnalyses.delete(flightKey);
-  });
+  )
+    .then((res) => {
+      setModuleMemoryCache(flightKey, res);
+      return res;
+    })
+    .finally(() => {
+      inFlightModuleAnalyses.delete(flightKey);
+    });
 
   inFlightModuleAnalyses.set(flightKey, work);
   return work;
