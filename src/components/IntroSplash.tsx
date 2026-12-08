@@ -11,12 +11,14 @@ const FADE_DURATION_MS = 500;
  * that transitions smoothly into the landing page once per session.
  */
 export function IntroSplash() {
-  const [visible, setVisible] = useState(false);
+  // Start visible so the splash covers the landing view on first paint without a flash underneath.
+  const [visible, setVisible] = useState(true);
   const [fadingOut, setFadingOut] = useState(false);
 
   useEffect(() => {
     try {
       if (sessionStorage.getItem(INTRO_SEEN_KEY)) {
+        setVisible(false);
         return;
       }
       sessionStorage.setItem(INTRO_SEEN_KEY, "1");
@@ -29,10 +31,9 @@ export function IntroSplash() {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     if (prefersReduced) {
+      setVisible(false);
       return;
     }
-
-    setVisible(true);
 
     const fadeTimer = window.setTimeout(() => {
       setFadingOut(true);
@@ -50,16 +51,11 @@ export function IntroSplash() {
 
   if (!visible) return null;
 
-  const handleSkip = () => {
-    setFadingOut(true);
-    window.setTimeout(() => setVisible(false), 180);
-  };
-
   return (
     <div
       role="status"
       aria-label="Loading Git History Explorer"
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#07080F]/95 backdrop-blur-xl transition-opacity duration-500 ${
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#07080F] transition-opacity duration-500 ${
         fadingOut ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >
@@ -86,14 +82,6 @@ export function IntroSplash() {
         <div className="w-52 h-1 rounded-full bg-white/[0.08] overflow-hidden">
           <div className="h-full w-full rounded-full bg-gradient-to-r from-electric-violet via-secondary to-electric-violet animate-splash-loader" />
         </div>
-
-        <button
-          type="button"
-          onClick={handleSkip}
-          className="mt-1 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.1] font-mono text-[11px] text-on-surface-variant hover:text-on-surface hover:border-white/[0.22] transition-colors"
-        >
-          Skip intro
-        </button>
       </div>
     </div>
   );
