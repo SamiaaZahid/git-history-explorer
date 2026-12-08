@@ -43,24 +43,27 @@ interface ModuleNodeData extends Record<string, unknown> {
   module: Module;
   isSelected: boolean;
   relationToSelected: "selected" | "dependsOn" | "usedBy" | "none";
+  hasActiveConnections: boolean;
 }
 
 const ModuleNode = memo(function ModuleNode({
   data,
 }: NodeProps<Node<ModuleNodeData>>) {
-  const { module, isSelected, relationToSelected } = data;
+  const { module, isSelected, relationToSelected, hasActiveConnections } = data;
 
   const surfaceClass = isSelected
-    ? "bg-[#1B183B]/90 border-electric-violet shadow-[0_0_26px_rgba(139,92,246,0.32),inset_0_1px_0_0_rgba(255,255,255,0.18)]"
+    ? "bg-[#1F1A48]/95 border-electric-violet ring-2 ring-electric-violet/45 shadow-[0_0_28px_rgba(139,92,246,0.45),inset_0_1px_0_0_rgba(255,255,255,0.2)]"
     : relationToSelected === "dependsOn"
-      ? "bg-[#14172B]/85 border-electric-violet/75 shadow-[0_12px_30px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.12)]"
+      ? "bg-[#1C173C]/92 border-electric-violet ring-1 ring-electric-violet/35 shadow-[0_0_22px_rgba(139,92,246,0.28),inset_0_1px_0_0_rgba(255,255,255,0.14)]"
       : relationToSelected === "usedBy"
-        ? "bg-[#12192C]/85 border-secondary/75 shadow-[0_12px_30px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.12)]"
-        : "bg-[#121426]/80 border-white/[0.18] hover:border-secondary/70 shadow-[0_12px_30px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.11)]";
+        ? "bg-[#102235]/92 border-secondary ring-1 ring-secondary/35 shadow-[0_0_22px_rgba(34,211,238,0.28),inset_0_1px_0_0_rgba(255,255,255,0.14)]"
+        : `bg-[#121426]/80 border-white/[0.16] hover:border-secondary/70 shadow-[0_12px_30px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.11)] ${
+            hasActiveConnections ? "opacity-55 hover:opacity-100" : ""
+          }`;
 
   return (
     <div
-      className={`w-56 p-3.5 rounded-xl border backdrop-blur-md transition-colors duration-state-change cursor-pointer ${surfaceClass}`}
+      className={`w-56 p-3.5 rounded-xl border backdrop-blur-md transition-[opacity,border-color,background-color,box-shadow] duration-state-change cursor-pointer ${surfaceClass}`}
     >
       <Handle
         type="target"
@@ -236,6 +239,8 @@ export function ModuleMapView() {
     const colGap = 280;
     const rowGap = 185;
 
+    const hasActiveConnections = dependsOnIds.size > 0 || usedByIds.size > 0;
+
     LAYER_ORDER.forEach((layer, rowIdx) => {
       const rowModules = grouped.get(layer) ?? [];
       const rowWidth = (rowModules.length - 1) * colGap;
@@ -261,6 +266,7 @@ export function ModuleMapView() {
             module: mod,
             isSelected,
             relationToSelected,
+            hasActiveConnections,
           },
         });
       });
@@ -270,42 +276,48 @@ export function ModuleMapView() {
   }, [modules, selectedModule, dependsOnIds, usedByIds]);
 
   const edges = useMemo<Edge[]>(() => {
+    const hasActiveConnections = dependsOnIds.size > 0 || usedByIds.size > 0;
     return dependencies.map((dep) => {
       const isDependsOn = selectedModule?.id === dep.sourceId;
       const isUsedBy = selectedModule?.id === dep.targetId;
+      const isConnected = isDependsOn || isUsedBy;
       const stroke = isDependsOn
         ? "#8B5CF6"
         : isUsedBy
           ? "#22D3EE"
-          : "#64748B";
+          : "#94A3B8";
 
       return {
         id: dep.id,
         source: dep.sourceId,
         target: dep.targetId,
         type: "smoothstep",
-        label: isDependsOn || isUsedBy ? `${dep.importCount} imports` : undefined,
+        animated: isConnected,
+        zIndex: isConnected ? 20 : 1,
+        label: isConnected ? `${dep.importCount} imports` : undefined,
         labelStyle: {
-          fill: "#A1A1B5",
+          fill: isDependsOn ? "#DDD6FE" : "#A5F3FC",
           fontSize: 11,
           fontFamily: "var(--font-jetbrains-mono)",
         },
         labelBgStyle: {
           fill: "#12121C",
-          fillOpacity: 0.9,
+          fillOpacity: 0.92,
         },
         style: {
           stroke,
-          strokeWidth: isDependsOn || isUsedBy ? 2.5 : 1.6,
-          opacity: isDependsOn || isUsedBy ? 1 : 0.72,
+          strokeWidth: isConnected ? 3 : 1.75,
+          opacity: isConnected ? 1 : hasActiveConnections ? 0.34 : 0.78,
         },
         markerEnd: {
           type: MarkerType.ArrowClosed,
+          width: isConnected ? 18 : 14,
+          height: isConnected ? 18 : 14,
           color: stroke,
         },
       };
     });
-  }, [dependencies, selectedModule]);
+  }, [dependencies, selectedModule, dependsOnIds, usedByIds]);
 
   const dependsOnModules = useMemo(
     () =>
@@ -484,7 +496,7 @@ export function ModuleMapView() {
         </header>
 
         <div className="relative flex-1 h-[560px] lg:h-[calc(100vh-96px)] min-h-[540px] bg-surface-container-lowest/40">
-          {modules.length > 0 && dependencies.length === 0 && (
+          {viewMode === "2d" && modules.length > 0 && dependencies.length === 0 && (
             <div className="pointer-events-none absolute top-3 left-3 z-20 px-3 py-1.5 rounded-lg bg-white/[0.05] border border-white/[0.08] backdrop-blur-md font-body text-body-sm text-on-surface-variant">
               Folders detected, with 0 internal import connections between them. Click any folder card to inspect its files.
             </div>
