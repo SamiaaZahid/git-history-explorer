@@ -183,7 +183,7 @@ export function InsightsView() {
         )}
       </header>
 
-      <div className="flex-1 p-gutter-lg max-w-6xl w-full mx-auto">
+      <div className="flex-1 p-gutter-lg max-w-6xl w-full mx-auto animate-view-enter">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-gutter-lg items-stretch">
           {/* Bento 1: Hot Files (6 cols) */}
           <GlassPanel className="md:col-span-6 h-full p-6 flex flex-col gap-5">

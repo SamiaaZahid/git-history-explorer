@@ -262,7 +262,7 @@ export function AnalyzeView() {
             </Link>
           </GlassPanel>
         ) : (
-          <div className="w-full max-w-3xl flex flex-col gap-gutter-lg">
+          <div className="w-full max-w-3xl flex flex-col gap-gutter-lg animate-view-enter">
             {/* Repository Banner */}
             <GlassPanel className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-4">

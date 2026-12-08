@@ -6,9 +6,9 @@ import Link from "next/link";
 import { subscribeAskDrawer } from "@/lib/askDrawerBus";
 import { useAnimationsEnabled } from "@/lib/useAnimationsEnabled";
 import type { Citation } from "@/lib/types";
-import type { CommitCatState } from "./CommitCatCanvas";
+import type { CommitCatState } from "./CommitCat3D";
 
-const LazyCommitCatCanvas = dynamic(() => import("./CommitCatCanvas"), {
+const LazyCommitCatCanvas = dynamic(() => import("./CommitCat3D"), {
   ssr: false,
 });
 

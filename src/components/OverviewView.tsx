@@ -175,7 +175,7 @@ export function OverviewView() {
       </header>
 
       {/* At-a-glance numbers */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-md">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-md animate-view-stagger-1">
         <GlassPanel className="p-4 flex flex-col gap-1">
           <span className="font-label text-label-sm text-on-surface-variant">
             Commits
@@ -228,7 +228,7 @@ export function OverviewView() {
       )}
 
       {/* Three first-step buttons */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md animate-view-stagger-2">
         <Link
           href={`/explorer${idQuery}`}
           className="p-5 rounded-lg bg-primary-container/60 border border-electric-violet/60 hover:border-electric-violet flex flex-col justify-between gap-3 transition-colors duration-state-change"

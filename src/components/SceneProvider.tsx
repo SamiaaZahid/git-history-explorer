@@ -16,6 +16,7 @@ import {
   type SceneQuality,
 } from "@/lib/sceneQuality";
 import { SceneQualityToggle } from "./SceneQualityToggle";
+import { SmoothScroll } from "./SmoothScroll";
 
 const LazyPersistentSceneCanvas = dynamic(
   () => import("./PersistentSceneCanvas"),
@@ -151,6 +152,9 @@ export function SceneProvider({ children }: { children: ReactNode }) {
 
       {/* Existing application content layered cleanly above */}
       <div className="relative z-10 min-h-screen">{children}</div>
+
+      {/* Smooth Lenis scrolling (disabled automatically for reduced motion) */}
+      <SmoothScroll />
 
       {/* Quality toggle */}
       <SceneQualityToggle />

@@ -60,6 +60,33 @@
   will-change: transform, opacity;
 }
 
+@keyframes view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-view-enter {
+  animation: view-enter 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.animate-view-stagger-1 {
+  animation: view-enter 0.48s cubic-bezier(0.65, 0, 0.35, 1) 40ms both;
+}
+
+.animate-view-stagger-2 {
+  animation: view-enter 0.48s cubic-bezier(0.65, 0, 0.35, 1) 100ms both;
+}
+
+.animate-view-stagger-3 {
+  animation: view-enter 0.48s cubic-bezier(0.65, 0, 0.35, 1) 160ms both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

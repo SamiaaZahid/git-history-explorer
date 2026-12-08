@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
+import { Ambient3DBackground } from "@/components/Ambient3DBackground";
 import {
   getCanvasConfigForQuality,
   type SceneQuality,
@@ -37,7 +38,7 @@ export default function PersistentSceneCanvas({
     <Canvas
       key={effectiveQuality}
       dpr={config.dpr}
-      frameloop={tabVisible ? "demand" : "never"}
+      frameloop={tabVisible ? "always" : "never"}
       camera={{ position: [0, 0, 5], fov: 45 }}
       gl={{
         alpha: true,
@@ -53,7 +54,7 @@ export default function PersistentSceneCanvas({
       }}
       aria-hidden="true"
     >
-      {/* Phase 1 foundation: no 3D visuals mounted yet. */}
+      <Ambient3DBackground quality={effectiveQuality} tabVisible={tabVisible} />
     </Canvas>
   );
 }
