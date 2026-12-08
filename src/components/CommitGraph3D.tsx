@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Branch, Commit } from "@/lib/types";
 
@@ -58,6 +58,7 @@ export function CommitGraph3D({
   const fgRef = useRef<{ zoomToFit?: (ms?: number, pad?: number) => void } | null>(
     null
   );
+  const mountedRef = useRef(false);
   const [size, setSize] = useState({ width: 720, height: 540 });
   const [hoveredHash, setHoveredHash] = useState<string | null>(null);
   const [tabVisible, setTabVisible] = useState(true);
@@ -175,14 +176,32 @@ export function CommitGraph3D({
   const showPulses = animationsEnabled && tabVisible && links.length <= 400;
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const safeZoomToFit = useCallback((ms = 350, pad = 48) => {
+    if (!mountedRef.current || !containerRef.current?.isConnected) return;
+    const fg = fgRef.current;
+    if (!fg || typeof fg.zoomToFit !== "function") return;
+    try {
+      fg.zoomToFit(ms, pad);
+    } catch {
+      // Ignore unmount or unready Three/Tween race during navigation.
+    }
+  }, []);
+
+  useEffect(() => {
     if (nodes.length === 0) return;
-    const t1 = setTimeout(() => fgRef.current?.zoomToFit?.(350, 48), 180);
-    const t2 = setTimeout(() => fgRef.current?.zoomToFit?.(350, 48), 600);
+    const t1 = setTimeout(() => safeZoomToFit(350, 48), 180);
+    const t2 = setTimeout(() => safeZoomToFit(350, 48), 600);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, [nodes.length]);
+  }, [nodes.length, safeZoomToFit]);
 
   return (
     <div ref={containerRef} className="relative w-full h-full min-h-[540px]">
@@ -236,7 +255,7 @@ export function CommitGraph3D({
         linkDirectionalParticleWidth={1.8}
         enableNodeDrag={true}
         onEngineStop={() => {
-          fgRef.current?.zoomToFit?.(350, 48);
+          safeZoomToFit(350, 48);
         }}
         onNodeDragEnd={(node) => {
           // Spring back to deterministic branch-lane & time-axis position
@@ -257,7 +276,7 @@ export function CommitGraph3D({
       {/* Reset View button */}
       <button
         type="button"
-        onClick={() => fgRef.current?.zoomToFit?.(450, 40)}
+        onClick={() => safeZoomToFit(450, 40)}
         className="absolute top-3 right-3 px-3 py-1.5 rounded-md bg-surface-container/90 border border-outline-variant hover:border-secondary font-mono text-mono-sm text-on-surface backdrop-blur-md"
       >
         Reset view

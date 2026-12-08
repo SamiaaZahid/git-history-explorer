@@ -261,7 +261,7 @@ export function ExplorerView() {
       {/* Centre: Interactive Commit Graph */}
       <main className="flex-1 flex flex-col min-w-0">
         {/* Top Bar with Caption, Legend Toggle & Filters Popover */}
-        <header className="relative px-gutter-lg py-gutter-md border-b border-outline-variant bg-surface/80 backdrop-blur-md flex flex-col gap-2">
+        <header className="relative z-30 px-gutter-lg py-gutter-md border-b border-outline-variant bg-surface/80 backdrop-blur-md flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-0.5">
               <div className="flex items-center gap-2">
@@ -343,7 +343,7 @@ export function ExplorerView() {
                 </button>
 
                 {filtersOpen && (
-                  <div className="absolute right-0 mt-2 w-80 p-4 rounded-lg bg-surface-container-high border border-electric-violet/50 shadow-2xl z-30 flex flex-col gap-3">
+                  <div className="absolute right-0 mt-2 w-80 p-4 rounded-xl bg-[#101220]/95 backdrop-blur-xl border border-electric-violet/60 shadow-[0_20px_50px_rgba(0,0,0,0.75)] z-50 flex flex-col gap-3">
                     <div className="flex items-center justify-between">
                       <span className="font-label text-label-sm text-on-surface">
                         Filter History

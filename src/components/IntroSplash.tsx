@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 
 const INTRO_SEEN_KEY = "git-explorer:introSeen";
-const INTRO_DURATION_MS = 1600;
-const FADE_DURATION_MS = 320;
+const INTRO_DURATION_MS = 4500;
+const FADE_DURATION_MS = 500;
 
 /**
  * Brief portfolio-style intro splash ("Git History Explorer" + 5-word tagline + sleek loader)
@@ -59,7 +59,7 @@ export function IntroSplash() {
     <div
       role="status"
       aria-label="Loading Git History Explorer"
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#07080F]/95 backdrop-blur-xl transition-opacity duration-300 ${
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#07080F]/95 backdrop-blur-xl transition-opacity duration-500 ${
         fadingOut ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >

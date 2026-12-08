@@ -47,6 +47,7 @@ export function ModuleGraph3D({
   const fgRef = useRef<{ zoomToFit?: (ms?: number, pad?: number) => void } | null>(
     null
   );
+  const mountedRef = useRef(false);
   const [size, setSize] = useState({ width: 720, height: 540 });
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [tabVisible, setTabVisible] = useState(true);
@@ -118,14 +119,32 @@ export function ModuleGraph3D({
   const inspectedNode = hoveredNode ?? selectedNode;
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const safeZoomToFit = useCallback((ms = 350, pad = 48) => {
+    if (!mountedRef.current || !containerRef.current?.isConnected) return;
+    const fg = fgRef.current;
+    if (!fg || typeof fg.zoomToFit !== "function") return;
+    try {
+      fg.zoomToFit(ms, pad);
+    } catch {
+      // Ignore unmount or unready Three/Tween race during navigation.
+    }
+  }, []);
+
+  useEffect(() => {
     if (graphData.nodes.length === 0) return;
-    const t1 = setTimeout(() => fgRef.current?.zoomToFit?.(350, 48), 200);
-    const t2 = setTimeout(() => fgRef.current?.zoomToFit?.(350, 48), 650);
+    const t1 = setTimeout(() => safeZoomToFit(350, 48), 200);
+    const t2 = setTimeout(() => safeZoomToFit(350, 48), 650);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, [graphData.nodes.length]);
+  }, [graphData.nodes.length, safeZoomToFit]);
 
   const makeModuleObject = useCallback(
     (nodeObj: object) => {
@@ -245,7 +264,7 @@ export function ModuleGraph3D({
         linkDirectionalParticleWidth={2}
         enableNodeDrag={true}
         onEngineStop={() => {
-          fgRef.current?.zoomToFit?.(350, 48);
+          safeZoomToFit(350, 48);
         }}
         onNodeHover={(node) => {
           setHoveredId(node ? (node as GraphNode).id : null);
@@ -259,15 +278,15 @@ export function ModuleGraph3D({
       {/* Reset View button */}
       <button
         type="button"
-        onClick={() => fgRef.current?.zoomToFit?.(450, 40)}
-        className="absolute top-3 right-3 px-3 py-1.5 rounded-md bg-surface-container/90 border border-outline-variant hover:border-secondary font-mono text-mono-sm text-on-surface backdrop-blur-md"
+        onClick={() => safeZoomToFit(450, 40)}
+        className="absolute top-3 right-3 px-3 py-1.5 rounded-md bg-[#121426]/85 border border-white/[0.16] hover:border-secondary font-mono text-mono-sm text-on-surface backdrop-blur-md shadow-lg transition-colors"
       >
         Reset view
       </button>
 
       {/* Hover / Click Module Circle Meaning Label */}
       {inspectedNode && (
-        <div className="pointer-events-none absolute bottom-4 left-4 max-w-xs p-3.5 rounded-xl bg-[#111320]/90 border border-electric-violet/50 backdrop-blur-md shadow-xl flex flex-col gap-1.5">
+        <div className="pointer-events-none absolute bottom-4 left-4 max-w-xs p-3.5 rounded-xl bg-[#121426]/88 border border-electric-violet/55 backdrop-blur-md shadow-[0_16px_40px_rgba(0,0,0,0.55),inset_0_1px_0_0_rgba(255,255,255,0.1)] flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
             <span className="px-2 py-0.5 rounded-full bg-secondary/15 border border-secondary/40 text-secondary capitalize">
               {inspectedNode.module.layer} module circle

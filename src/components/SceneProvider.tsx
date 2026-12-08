@@ -9,6 +9,7 @@ import React, {
   type ReactNode,
 } from "react";
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import { isAmbientSceneEnabled } from "@/lib/sceneQuality";
 import { SmoothScroll } from "./SmoothScroll";
 
@@ -71,6 +72,8 @@ function detectWebGL(): boolean {
  * with pointer-events disabled, always active unless prefers-reduced-motion is set.
  */
 export function SceneProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const isLanding = pathname === "/";
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [webglSupported, setWebglSupported] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -176,9 +179,15 @@ export function SceneProvider({ children }: { children: ReactNode }) {
           <circle cx="224" cy="120" r="3" fill="#8B5CF6" fillOpacity="0.75" />
         </svg>
         {mounted && sceneEnabled && (
-          <SceneCanvasErrorBoundary>
-            <LazyPersistentSceneCanvas enabled={sceneEnabled} />
-          </SceneCanvasErrorBoundary>
+          <div
+            className={`absolute inset-0 transition-opacity duration-500 ${
+              isLanding ? "opacity-100" : "opacity-35"
+            }`}
+          >
+            <SceneCanvasErrorBoundary>
+              <LazyPersistentSceneCanvas enabled={sceneEnabled} />
+            </SceneCanvasErrorBoundary>
+          </div>
         )}
       </div>
 

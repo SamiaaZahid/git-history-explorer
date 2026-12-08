@@ -21,7 +21,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Git History Explorer — Understand Any Repository",
   description:
-    "Explore commit history, module dependencies, and AI-cited explanations for any public GitHub repository.",
+    "Map commits, dependencies, and cited answers for any public GitHub repo.",
 };
 
 export default function RootLayout({

@@ -51,12 +51,12 @@ const ModuleNode = memo(function ModuleNode({
   const { module, isSelected, relationToSelected } = data;
 
   const surfaceClass = isSelected
-    ? "bg-[#171632]/92 border-electric-violet shadow-[0_0_24px_rgba(139,92,246,0.28),inset_0_1px_0_0_rgba(255,255,255,0.14)]"
+    ? "bg-[#1B183B]/90 border-electric-violet shadow-[0_0_26px_rgba(139,92,246,0.32),inset_0_1px_0_0_rgba(255,255,255,0.18)]"
     : relationToSelected === "dependsOn"
-    ? "bg-[#0E101E]/88 border-electric-violet/70 shadow-[0_10px_28px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.09)]"
-    : relationToSelected === "usedBy"
-    ? "bg-[#0E101E]/88 border-secondary/70 shadow-[0_10px_28px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.09)]"
-    : "bg-[#0D0E1A]/85 border-white/[0.14] hover:border-secondary/70 shadow-[0_10px_28px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.08)]";
+      ? "bg-[#14172B]/85 border-electric-violet/75 shadow-[0_12px_30px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.12)]"
+      : relationToSelected === "usedBy"
+        ? "bg-[#12192C]/85 border-secondary/75 shadow-[0_12px_30px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.12)]"
+        : "bg-[#121426]/80 border-white/[0.18] hover:border-secondary/70 shadow-[0_12px_30px_rgba(0,0,0,0.5),inset_0_1px_0_0_rgba(255,255,255,0.11)]";
 
   return (
     <div
@@ -245,10 +245,10 @@ export function ModuleMapView() {
           isSelected
             ? "selected"
             : dependsOnIds.has(mod.id)
-            ? "dependsOn"
-            : usedByIds.has(mod.id)
-            ? "usedBy"
-            : "none";
+              ? "dependsOn"
+              : usedByIds.has(mod.id)
+                ? "usedBy"
+                : "none";
 
         result.push({
           id: mod.id,
@@ -276,8 +276,8 @@ export function ModuleMapView() {
       const stroke = isDependsOn
         ? "#8B5CF6"
         : isUsedBy
-        ? "#22D3EE"
-        : "#64748B";
+          ? "#22D3EE"
+          : "#64748B";
 
       return {
         id: dep.id,
@@ -442,22 +442,20 @@ export function ModuleMapView() {
                 <button
                   type="button"
                   onClick={() => setViewMode("2d")}
-                  className={`px-2.5 py-1 rounded-sm transition-colors ${
-                    viewMode === "2d"
+                  className={`px-2.5 py-1 rounded-sm transition-colors ${viewMode === "2d"
                       ? "bg-primary text-on-primary"
                       : "text-on-surface-variant hover:text-on-surface"
-                  }`}
+                    }`}
                 >
                   2D
                 </button>
                 <button
                   type="button"
                   onClick={() => setViewMode("3d")}
-                  className={`px-2.5 py-1 rounded-sm transition-colors ${
-                    viewMode === "3d"
+                  className={`px-2.5 py-1 rounded-sm transition-colors ${viewMode === "3d"
                       ? "bg-primary text-on-primary"
                       : "text-on-surface-variant hover:text-on-surface"
-                  }`}
+                    }`}
                 >
                   3D
                 </button>
@@ -501,13 +499,17 @@ export function ModuleMapView() {
               </p>
             </div>
           ) : viewMode === "3d" ? (
-            <ModuleGraph3D
-              modules={modules}
-              dependencies={dependencies}
-              selectedId={selectedModule?.id ?? ""}
-              onSelectModule={setSelectedId}
-              animationsEnabled={animationsEnabled}
-            />
+            <div className="h-full w-full p-3">
+              <div className="h-full w-full rounded-xl bg-[#0D0F1E]/75 backdrop-blur-md border border-white/[0.14] shadow-[0_20px_48px_rgba(0,0,0,0.55),inset_0_1px_0_0_rgba(255,255,255,0.08)] overflow-hidden">
+                <ModuleGraph3D
+                  modules={modules}
+                  dependencies={dependencies}
+                  selectedId={selectedModule?.id ?? ""}
+                  onSelectModule={setSelectedId}
+                  animationsEnabled={animationsEnabled}
+                />
+              </div>
+            </div>
           ) : (
             <>
               <ReactFlow
