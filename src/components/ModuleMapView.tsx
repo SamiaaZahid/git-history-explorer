@@ -16,7 +16,9 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { HelpTooltip } from "@/components/HelpTooltip";
+import { ModuleGraph3D } from "@/components/ModuleGraph3D";
 import { useActiveRepoId } from "@/lib/useActiveRepoId";
+import { useAnimationsEnabled } from "@/lib/useAnimationsEnabled";
 import type { Dependency, Module } from "@/lib/types";
 
 interface ModuleFileItem {
@@ -101,6 +103,8 @@ export function ModuleMapView() {
   const searchParams = useSearchParams();
   const initialSelected = searchParams.get("selected");
   const { repoId, resolving } = useActiveRepoId();
+  const { animationsEnabled } = useAnimationsEnabled();
+  const [viewMode, setViewMode] = useState<"2d" | "3d">("2d");
 
   const [modules, setModules] = useState<Module[]>([]);
   const [dependencies, setDependencies] = useState<Dependency[]>([]);
@@ -398,13 +402,43 @@ export function ModuleMapView() {
                 Each card is a folder in the codebase. Arrows show which folders rely on others.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setLegendOpen((prev) => !prev)}
-              className="px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface-variant hover:text-on-surface hover:border-secondary transition-colors duration-state-change"
-            >
-              {legendOpen ? "Hide legend" : "Legend"}
-            </button>
+            <div className="flex items-center gap-2">
+              <div
+                role="group"
+                aria-label="Graph view mode"
+                className="inline-flex rounded-md border border-outline-variant bg-surface-container p-0.5 font-mono text-mono-sm"
+              >
+                <button
+                  type="button"
+                  onClick={() => setViewMode("2d")}
+                  className={`px-2.5 py-1 rounded-sm transition-colors ${
+                    viewMode === "2d"
+                      ? "bg-primary text-on-primary"
+                      : "text-on-surface-variant hover:text-on-surface"
+                  }`}
+                >
+                  2D
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("3d")}
+                  className={`px-2.5 py-1 rounded-sm transition-colors ${
+                    viewMode === "3d"
+                      ? "bg-primary text-on-primary"
+                      : "text-on-surface-variant hover:text-on-surface"
+                  }`}
+                >
+                  3D
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLegendOpen((prev) => !prev)}
+                className="px-3 py-1.5 rounded-md bg-surface-container border border-outline-variant font-mono text-mono-sm text-on-surface-variant hover:text-on-surface hover:border-secondary transition-colors duration-state-change"
+              >
+                {legendOpen ? "Hide legend" : "Legend"}
+              </button>
+            </div>
           </div>
           {legendOpen && (
             <div className="pt-2 border-t border-outline-variant/60 flex flex-wrap items-center gap-4 font-mono text-mono-sm text-on-surface-variant">
@@ -430,6 +464,14 @@ export function ModuleMapView() {
                 The default branch did not contain recognizable source folders.
               </p>
             </div>
+          ) : viewMode === "3d" ? (
+            <ModuleGraph3D
+              modules={modules}
+              dependencies={dependencies}
+              selectedId={selectedModule?.id ?? ""}
+              onSelectModule={setSelectedId}
+              animationsEnabled={animationsEnabled}
+            />
           ) : (
             <ReactFlow
               nodes={nodes}

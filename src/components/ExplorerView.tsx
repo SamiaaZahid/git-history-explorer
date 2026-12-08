@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { CommitGraph3D } from "@/components/CommitGraph3D";
 import { HelpTooltip } from "@/components/HelpTooltip";
 import { useActiveRepoId } from "@/lib/useActiveRepoId";
+import { useAnimationsEnabled } from "@/lib/useAnimationsEnabled";
 import type { Branch, Commit, CommitDetail } from "@/lib/types";
 
 const BRANCH_HEX: Record<Branch["color"], string> = {
@@ -26,6 +28,8 @@ interface ExplainResponse {
  */
 export function ExplorerView() {
   const { repoId, resolving } = useActiveRepoId();
+  const { animationsEnabled } = useAnimationsEnabled();
+  const [viewMode, setViewMode] = useState<"2d" | "3d">("2d");
   const [commits, setCommits] = useState<Commit[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(false);
@@ -279,6 +283,34 @@ export function ExplorerView() {
             </div>
 
             <div className="flex items-center gap-2">
+              <div
+                role="group"
+                aria-label="Graph view mode"
+                className="inline-flex rounded-md border border-outline-variant bg-surface-container p-0.5 font-mono text-mono-sm"
+              >
+                <button
+                  type="button"
+                  onClick={() => setViewMode("2d")}
+                  className={`px-2.5 py-1 rounded-sm transition-colors ${
+                    viewMode === "2d"
+                      ? "bg-primary text-on-primary"
+                      : "text-on-surface-variant hover:text-on-surface"
+                  }`}
+                >
+                  2D
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("3d")}
+                  className={`px-2.5 py-1 rounded-sm transition-colors ${
+                    viewMode === "3d"
+                      ? "bg-primary text-on-primary"
+                      : "text-on-surface-variant hover:text-on-surface"
+                  }`}
+                >
+                  3D
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => setLegendOpen((prev) => !prev)}
@@ -432,6 +464,16 @@ export function ExplorerView() {
               >
                 Reset filters
               </button>
+            </div>
+          ) : viewMode === "3d" ? (
+            <div className="flex-1 min-h-[540px] rounded-lg border border-outline-variant bg-surface-container-lowest/60 overflow-hidden">
+              <CommitGraph3D
+                commits={filteredCommits}
+                branches={branches}
+                selectedHash={activeCommit?.hash ?? ""}
+                onSelectCommit={setSelectedHash}
+                animationsEnabled={animationsEnabled}
+              />
             </div>
           ) : (
             filteredCommits.map((commit) => {
