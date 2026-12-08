@@ -55,9 +55,8 @@ export function IntroSplash() {
     <div
       role="status"
       aria-label="Loading Git History Explorer"
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#07080F] transition-opacity duration-500 ${
-        fadingOut ? "opacity-0 pointer-events-none" : "opacity-100"
-      }`}
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#07080F] transition-opacity duration-500 ${fadingOut ? "opacity-0 pointer-events-none" : "opacity-100"
+        }`}
     >
       <div className="relative flex flex-col items-center gap-5 px-6 text-center max-w-md animate-view-enter">
         <div className="w-16 h-16 rounded-2xl bg-white/[0.06] border border-white/[0.14] shadow-[0_0_32px_rgba(139,92,246,0.28),inset_0_1px_0_0_rgba(255,255,255,0.1)] flex items-center justify-center text-electric-violet">

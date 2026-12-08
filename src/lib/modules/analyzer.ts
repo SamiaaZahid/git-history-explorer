@@ -13,6 +13,7 @@ import {
   readModuleSnapshotFromDb,
   saveModuleSnapshotToDb,
 } from "@/lib/db/neon";
+import { getReposCacheRoot } from "@/lib/cache/paths";
 import type { Commit, Dependency, Module } from "@/lib/types";
 import {
   parseJavaImports,
@@ -601,7 +602,7 @@ async function runModuleAnalysis(
 
   // Check disk cache and optional Neon DB cache if cacheKey is provided
   const cachePath = cacheKey
-    ? path.join(process.cwd(), ".cache", "repos", cacheKey, "modules.json")
+    ? path.join(getReposCacheRoot(), cacheKey, "modules.json")
     : null;
   if (cachePath) {
     try {
@@ -880,8 +881,12 @@ async function runModuleAnalysis(
   };
 
   if (cachePath) {
-    await fsp.mkdir(path.dirname(cachePath), { recursive: true });
-    await fsp.writeFile(cachePath, JSON.stringify(result, null, 2), "utf8");
+    try {
+      await fsp.mkdir(path.dirname(cachePath), { recursive: true });
+      await fsp.writeFile(cachePath, JSON.stringify(result, null, 2), "utf8");
+    } catch {
+      // Best-effort disk cache write; ignore on read-only/ephemeral filesystems.
+    }
     if (cacheKey) {
       await saveModuleSnapshotToDb(cacheKey, result);
     }

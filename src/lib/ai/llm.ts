@@ -1,5 +1,6 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { getAiCacheDir } from "@/lib/cache/paths";
 
 export interface LlmMessage {
   role: "system" | "user" | "assistant";
@@ -31,7 +32,6 @@ const DEFAULT_MODEL = "openai/gpt-4o-mini";
 const DEFAULT_TIMEOUT_MS = 25_000;
 const DEFAULT_MAX_RETRIES = 2;
 const MAX_CONCURRENT_REQUESTS = 3;
-const AI_CACHE_DIR = path.join(process.cwd(), ".cache", "ai");
 
 /**
  * Simple in-process concurrency semaphore to cap simultaneous LLM requests.
@@ -95,7 +95,7 @@ export function buildAiCacheKey(scopeKey: string, model: string): string {
 export async function readAiCache<T = string>(
   scopeKey: string,
   model: string,
-  cacheDir = AI_CACHE_DIR
+  cacheDir = getAiCacheDir()
 ): Promise<AiCacheEntry<T> | null> {
   const safeKey = buildAiCacheKey(scopeKey, model);
   try {
@@ -113,21 +113,25 @@ export async function writeAiCache<T = string>(
   scopeKey: string,
   model: string,
   value: T,
-  cacheDir = AI_CACHE_DIR
+  cacheDir = getAiCacheDir()
 ): Promise<void> {
   const safeKey = buildAiCacheKey(scopeKey, model);
-  await fsp.mkdir(cacheDir, { recursive: true });
-  const entry: AiCacheEntry<T> = {
-    cacheKey: safeKey,
-    model,
-    createdAt: new Date().toISOString(),
-    value,
-  };
-  await fsp.writeFile(
-    path.join(cacheDir, `${safeKey}.json`),
-    JSON.stringify(entry, null, 2),
-    "utf8"
-  );
+  try {
+    await fsp.mkdir(cacheDir, { recursive: true });
+    const entry: AiCacheEntry<T> = {
+      cacheKey: safeKey,
+      model,
+      createdAt: new Date().toISOString(),
+      value,
+    };
+    await fsp.writeFile(
+      path.join(cacheDir, `${safeKey}.json`),
+      JSON.stringify(entry, null, 2),
+      "utf8"
+    );
+  } catch {
+    // Best-effort AI disk cache; ignore write failures on read-only environments.
+  }
 }
 
 function isRetryableStatus(status: number): boolean {

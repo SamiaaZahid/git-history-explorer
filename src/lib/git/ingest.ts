@@ -4,6 +4,7 @@ import path from "node:path";
 import git from "isomorphic-git";
 import http from "isomorphic-git/http/node";
 import type { Branch, Commit, RepoSummary } from "@/lib/types";
+import { getReposCacheRoot } from "@/lib/cache/paths";
 import {
   readRepoManifestFromDb,
   saveRepoManifestToDb,
@@ -49,7 +50,6 @@ export interface CachedRepoManifest {
   commits: Commit[];
 }
 
-const CACHE_ROOT = path.join(process.cwd(), ".cache", "repos");
 const manifestMemoryCache = new Map<string, CachedRepoManifest>();
 const MAX_MANIFEST_CACHE = 20;
 
@@ -84,7 +84,7 @@ function setManifestMemoryCache(
 }
 
 export function getRepoDir(cacheKey: string): string {
-  return path.join(CACHE_ROOT, cacheKey);
+  return path.join(getReposCacheRoot(), cacheKey);
 }
 
 function getManifestPath(cacheKey: string): string {
@@ -114,12 +114,16 @@ async function writeCachedManifest(
   manifest: CachedRepoManifest
 ): Promise<void> {
   setManifestMemoryCache(cacheKey, manifest);
-  await fsp.mkdir(getRepoDir(cacheKey), { recursive: true });
-  await fsp.writeFile(
-    getManifestPath(cacheKey),
-    JSON.stringify(manifest, null, 2),
-    "utf8"
-  );
+  try {
+    await fsp.mkdir(getRepoDir(cacheKey), { recursive: true });
+    await fsp.writeFile(
+      getManifestPath(cacheKey),
+      JSON.stringify(manifest, null, 2),
+      "utf8"
+    );
+  } catch {
+    // Best-effort disk cache; Neon DB persistence below still runs when configured.
+  }
   await saveRepoManifestToDb(cacheKey, manifest);
 }
 
@@ -317,9 +321,16 @@ export async function ingestRepository(
     return existingCache;
   }
 
-  // Fresh clone into .cache/repos/<owner>__<repo>
+  // Fresh clone into resolved cache directory
   await removeDirectorySafe(repoDir);
-  await fsp.mkdir(repoDir, { recursive: true });
+  try {
+    await fsp.mkdir(repoDir, { recursive: true });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw RepoErrors.cloneFailed(
+      `Unable to prepare temporary repository directory (${repoDir}): ${detail}`
+    );
+  }
 
   let lastSizeCheckAt = 0;
 

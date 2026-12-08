@@ -1,6 +1,7 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { getReposCacheRoot } from "@/lib/cache/paths";
 import { listReposFromDb } from "@/lib/db/neon";
 import { RepoErrors, RepoIngestionError } from "@/lib/git/errors";
 import { readCachedManifest } from "@/lib/git/ingest";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
  * Lists locally cached repositories sorted by most recently analyzed.
  */
 export async function GET() {
-  const cacheRoot = path.join(process.cwd(), ".cache", "repos");
+  const cacheRoot = getReposCacheRoot();
   const byId = new Map<
     string,
     { id: string; cachedAt: string; summary: import("@/lib/types").RepoSummary }

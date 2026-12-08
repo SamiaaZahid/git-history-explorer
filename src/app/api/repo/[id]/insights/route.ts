@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { getReposCacheRoot } from "@/lib/cache/paths";
 import { computeRepoInsights } from "@/lib/git/insights";
 import { resolveRepoData } from "@/lib/git/jobs";
 import { analyzeRepositoryModules } from "@/lib/modules/analyzer";
@@ -60,9 +61,7 @@ export async function GET(
   }
 
   const insightsCachePath = path.join(
-    process.cwd(),
-    ".cache",
-    "repos",
+    getReposCacheRoot(),
     resolved.cacheKey,
     "insights.json"
   );
