@@ -186,7 +186,7 @@ export function InsightsView() {
       <div className="flex-1 p-gutter-lg max-w-6xl w-full mx-auto animate-view-enter">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-gutter-lg items-stretch">
           {/* Bento 1: Hot Files (6 cols) */}
-          <GlassPanel className="md:col-span-6 h-full p-6 flex flex-col gap-5">
+          <GlassPanel interactive className="md:col-span-6 h-full p-6 flex flex-col gap-5">
             <header className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="font-title text-title-md text-on-surface">
@@ -238,7 +238,7 @@ export function InsightsView() {
           </GlassPanel>
 
           {/* Bento 2: Commit Cadence (6 cols) */}
-          <GlassPanel className="md:col-span-6 h-full p-6 flex flex-col justify-between gap-5">
+          <GlassPanel interactive className="md:col-span-6 h-full p-6 flex flex-col justify-between gap-5">
             <header className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="font-title text-title-md text-on-surface">

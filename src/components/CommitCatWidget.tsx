@@ -1,16 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { subscribeAskDrawer } from "@/lib/askDrawerBus";
 import { useAnimationsEnabled } from "@/lib/useAnimationsEnabled";
 import type { Citation } from "@/lib/types";
-import type { CommitCatState } from "./CommitCat3D";
-
-const LazyCommitCatCanvas = dynamic(() => import("./CommitCat3D"), {
-  ssr: false,
-});
 
 interface CommitCatWidgetProps {
   /** Active repository cache ID (e.g. "owner__repo"), if one is loaded. */
@@ -34,60 +28,107 @@ const STARTER_PROMPTS = [
 
 const BUBBLE_DISMISSED_KEY = "git-explorer:catBubbleDismissed";
 
-class WebGLErrorBoundary extends React.Component<
-  { fallback: React.ReactNode; children: React.ReactNode },
-  { hasError: boolean }
-> {
-  constructor(props: { fallback: React.ReactNode; children: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
+/**
+ * Cute blinking cat face only inside a neat circular badge.
+ */
+function BlinkingCatFace({
+  animationsEnabled,
+  cursorOffset,
+  isOpen,
+}: {
+  animationsEnabled: boolean;
+  cursorOffset: { x: number; y: number };
+  isOpen: boolean;
+}) {
+  const eyeShiftX = cursorOffset.x * 1.4;
+  const eyeShiftY = cursorOffset.y * 1.1;
 
-  static getDerivedStateFromError(): { hasError: boolean } {
-    return { hasError: true };
-  }
-
-  render() {
-    if (this.state.hasError) return this.props.fallback;
-    return this.props.children;
-  }
-}
-
-function Fallback2DCat() {
   return (
     <svg
       viewBox="0 0 64 64"
-      className="w-16 h-16"
+      className="w-11 h-11"
       fill="none"
       aria-hidden="true"
     >
-      <path d="M16 26 L13 10 L26 19 Z" fill="#6D28D9" stroke="#C4B5FD" strokeWidth="1.5" />
-      <path d="M48 26 L51 10 L38 19 Z" fill="#5B21B6" stroke="#C4B5FD" strokeWidth="1.5" />
-      <ellipse cx="32" cy="36" rx="18" ry="15" fill="#8B5CF6" stroke="#DDD6FE" strokeWidth="1.5" />
-      <rect x="19" y="28" width="26" height="9" rx="4.5" fill="#0A0A0F" stroke="#22D3EE" strokeWidth="1.5" />
-      <circle cx="26" cy="32.5" r="2.5" fill="#22D3EE" />
-      <circle cx="38" cy="32.5" r="2.5" fill="#22D3EE" />
-      <circle cx="32" cy="51" r="3" fill="#22D3EE" />
+      {/* Cat Ears */}
+      <path
+        d="M15 27 L12 11 L26 20 Z"
+        fill="#6D28D9"
+        stroke="#C4B5FD"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M49 27 L52 11 L38 20 Z"
+        fill="#6D28D9"
+        stroke="#C4B5FD"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path d="M17 24 L15 15 L23 20 Z" fill="#22D3EE" fillOpacity="0.45" />
+      <path d="M47 24 L49 15 L41 20 Z" fill="#22D3EE" fillOpacity="0.45" />
+
+      {/* Cat Head */}
+      <ellipse
+        cx="32"
+        cy="37"
+        rx="20"
+        ry="17"
+        fill="#1B1836"
+        stroke={isOpen ? "#22D3EE" : "#A78BFA"}
+        strokeWidth="1.8"
+      />
+
+      {/* Blinking Cyan Eyes */}
+      <g
+        style={{
+          transform: `translate(${eyeShiftX}px, ${eyeShiftY}px)`,
+        }}
+      >
+        <ellipse
+          cx="24.5"
+          cy="35"
+          rx="3.1"
+          ry="3.6"
+          fill="#22D3EE"
+          className={animationsEnabled ? "animate-cat-blink" : ""}
+        />
+        <ellipse
+          cx="39.5"
+          cy="35"
+          rx="3.1"
+          ry="3.6"
+          fill="#22D3EE"
+          className={animationsEnabled ? "animate-cat-blink" : ""}
+        />
+        <circle cx="25.4" cy="33.8" r="1" fill="#FFFFFF" />
+        <circle cx="40.4" cy="33.8" r="1" fill="#FFFFFF" />
+      </g>
+
+      {/* Cute Nose & Smile */}
+      <path d="M30 41 L34 41 L32 43.5 Z" fill="#F472B6" />
+      <path
+        d="M28.5 45.2 Q32 47.5 35.5 45.2"
+        stroke="#DDD6FE"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+
+      {/* Whiskers */}
+      <path
+        d="M11 37 L18 38 M11 42 L18 41.5 M53 37 L46 38 M53 42 L46 41.5"
+        stroke="#A78BFA"
+        strokeOpacity="0.7"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
 
-function detectWebGL(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    const canvas = document.createElement("canvas");
-    return Boolean(
-      window.WebGLRenderingContext &&
-        (canvas.getContext("webgl") || canvas.getContext("experimental-webgl"))
-    );
-  } catch {
-    return false;
-  }
-}
-
 /**
- * Interactive, clickable 3D "Commit Cat" mascot in the bottom-right corner
- * that toggles a grounded Ask-the-Repo Q&A drawer with quick starter prompts.
+ * Single floating chatbot trigger (cute blinking cat face badge) in the bottom-right corner
+ * that toggles the grounded Ask-the-Repo Q&A drawer.
  */
 export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
   const { animationsEnabled, toggleAnimations } = useAnimationsEnabled();
@@ -97,17 +138,12 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [catState, setCatState] = useState<CommitCatState>("idle");
-  const [hopNonce, setHopNonce] = useState(0);
   const [cursorOffset, setCursorOffset] = useState({ x: 0, y: 0 });
   const [showBubble, setShowBubble] = useState(false);
-  const [webglReady, setWebglReady] = useState(false);
-  const [isVisible, setIsVisible] = useState(true);
 
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    setWebglReady(detectWebGL());
     try {
       if (!localStorage.getItem(BUBBLE_DISMISSED_KEY)) {
         setShowBubble(true);
@@ -115,34 +151,6 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
     } catch {
       setShowBubble(true);
     }
-  }, []);
-
-  // Render 3D canvas only while visible on screen and tab is active
-  useEffect(() => {
-    const onVis = () =>
-      setIsVisible(document.visibilityState === "visible");
-    document.addEventListener("visibilitychange", onVis);
-
-    let observer: IntersectionObserver | null = null;
-    if (buttonRef.current && typeof IntersectionObserver !== "undefined") {
-      observer = new IntersectionObserver(
-        (entries) => {
-          const entry = entries[0];
-          if (entry) {
-            setIsVisible(
-              entry.isIntersecting && document.visibilityState === "visible"
-            );
-          }
-        },
-        { threshold: 0.05 }
-      );
-      observer.observe(buttonRef.current);
-    }
-
-    return () => {
-      document.removeEventListener("visibilitychange", onVis);
-      observer?.disconnect();
-    };
   }, []);
 
   // Track cursor smoothly relative to the cat button
@@ -187,7 +195,6 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
     setInput("");
     setLoading(true);
     setError(null);
-    setCatState("thinking");
 
     try {
       const res = await fetch(`/api/repo/${encodeURIComponent(repoId)}/ask`, {
@@ -214,20 +221,8 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
           citations,
         },
       ]);
-
-      if (
-        citations.length === 0 ||
-        /not enough evidence/i.test(data.answer ?? "")
-      ) {
-        setCatState("shrug");
-      } else {
-        setCatState("success");
-      }
-      setTimeout(() => setCatState("idle"), 1800);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Query failed.");
-      setCatState("shrug");
-      setTimeout(() => setCatState("idle"), 1800);
     } finally {
       setLoading(false);
     }
@@ -245,7 +240,6 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
 
   const handleToggleOpen = () => {
     dismissBubble();
-    setHopNonce((n) => n + 1);
     setOpen((prev) => !prev);
   };
 
@@ -434,51 +428,21 @@ export function CommitCatWidget({ repoId, repoName }: CommitCatWidgetProps) {
           </div>
         )}
 
-        {/* Glowing Circular Chat Trigger + Lying 3D Commit Cat */}
-        <div className="flex items-end gap-2">
-          <button
-            type="button"
-            onClick={handleToggleOpen}
-            aria-expanded={open}
-            aria-label={open ? "Close Ask the Repository" : "Open Ask the Repository"}
-            className="pointer-events-auto mb-2 w-12 h-12 rounded-full bg-gradient-to-br from-secondary to-electric-violet text-white flex items-center justify-center shadow-[0_0_24px_rgba(34,211,238,0.45),0_0_16px_rgba(139,92,246,0.45)] ring-1 ring-white/25 hover:scale-105 transition-transform duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary cursor-pointer"
-          >
-            <span
-              className="material-symbols-outlined text-title-md"
-              aria-hidden="true"
-            >
-              {open ? "close" : "chat_spark"}
-            </span>
-          </button>
-
-          <button
-            ref={buttonRef}
-            type="button"
-            onClick={handleToggleOpen}
-            onMouseEnter={() => {
-              if (catState === "idle") setCatState("hover");
-            }}
-            onMouseLeave={() => {
-              if (catState === "hover") setCatState("idle");
-            }}
-            aria-expanded={open}
-            aria-label="Ask the repository"
-            className="pointer-events-auto relative w-[112px] h-[80px] sm:w-[128px] sm:h-[90px] rounded-2xl flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-violet focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer transition-transform duration-200 hover:scale-105"
-          >
-            {webglReady && isVisible ? (
-              <WebGLErrorBoundary fallback={<Fallback2DCat />}>
-                <LazyCommitCatCanvas
-                  state={catState}
-                  animationsEnabled={animationsEnabled}
-                  hopNonce={hopNonce}
-                  cursorOffset={cursorOffset}
-                />
-              </WebGLErrorBoundary>
-            ) : (
-              <Fallback2DCat />
-            )}
-          </button>
-        </div>
+        {/* Single Cute Blinking Cat Face Trigger */}
+        <button
+          ref={buttonRef}
+          type="button"
+          onClick={handleToggleOpen}
+          aria-expanded={open}
+          aria-label={open ? "Close Ask the Repository" : "Open Ask the Repository"}
+          className="pointer-events-auto relative w-16 h-16 rounded-full bg-gradient-to-br from-[#191B2D]/95 to-[#121320]/95 backdrop-blur-md border border-white/20 flex items-center justify-center shadow-[0_0_26px_rgba(34,211,238,0.35),0_0_18px_rgba(139,92,246,0.4)] hover:scale-105 hover:border-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer transition-transform duration-200"
+        >
+          <BlinkingCatFace
+            animationsEnabled={animationsEnabled}
+            cursorOffset={cursorOffset}
+            isOpen={open}
+          />
+        </button>
       </div>
     </>
   );

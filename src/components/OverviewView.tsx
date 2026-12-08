@@ -176,7 +176,7 @@ export function OverviewView() {
 
       {/* At-a-glance numbers */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-md animate-view-stagger-1">
-        <GlassPanel className="p-4 flex flex-col gap-1">
+        <GlassPanel interactive className="p-4 flex flex-col gap-1">
           <span className="font-label text-label-sm text-on-surface-variant">
             Commits
           </span>
@@ -184,7 +184,7 @@ export function OverviewView() {
             {summary.totalCommits.toLocaleString()}
           </span>
         </GlassPanel>
-        <GlassPanel className="p-4 flex flex-col gap-1">
+        <GlassPanel interactive className="p-4 flex flex-col gap-1">
           <span className="font-label text-label-sm text-on-surface-variant">
             Branches
           </span>
@@ -192,7 +192,7 @@ export function OverviewView() {
             {summary.totalBranches.toLocaleString()}
           </span>
         </GlassPanel>
-        <GlassPanel className="p-4 flex flex-col gap-1">
+        <GlassPanel interactive className="p-4 flex flex-col gap-1">
           <span className="font-label text-label-sm text-on-surface-variant">
             Contributors
           </span>
@@ -200,7 +200,7 @@ export function OverviewView() {
             {summary.totalContributors.toLocaleString()}
           </span>
         </GlassPanel>
-        <GlassPanel className="p-4 flex flex-col gap-1">
+        <GlassPanel interactive className="p-4 flex flex-col gap-1">
           <span className="font-label text-label-sm text-on-surface-variant">
             Size
           </span>

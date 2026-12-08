@@ -15,28 +15,34 @@ interface NeuralNodeDef {
   phase: number;
 }
 
-const NODE_COUNT = 26;
-const CONNECTION_MAX_DIST = 2.65;
-const SPHERE_POINT_COUNT = 240;
-const DUST_COUNT = 120;
+interface FloatingCircleDef {
+  basePos: [number, number, number];
+  radius: number;
+  thickness: number;
+  color: string;
+  speed: number;
+  phase: number;
+  tiltX: number;
+  tiltY: number;
+}
+
+const NODE_COUNT = 28;
+const CONNECTION_MAX_DIST = 2.75;
+const DUST_COUNT = 110;
 
 const _tmpVec = new THREE.Vector3();
 
 /**
- * Continuous infinite-loop 3D neural network, dotted Fibonacci sphere,
- * orbital streaks, and aurora glow with smooth cursor reactivity
- * (tilt/shift, nearest-node highlight, and aurora response).
+ * Universal continuous infinite-loop 3D neural network + large spaced-out moving circles
+ * with smooth cursor reactivity (tilt/shift, nearest-node highlight, and circle response).
  * Pauses automatically when the browser tab is hidden.
  */
 export function Ambient3DBackground({ tabVisible }: Ambient3DBackgroundProps) {
   const rootGroupRef = useRef<THREE.Group>(null);
-  const auroraGroupRef = useRef<THREE.Group>(null);
-  const sphereGroupRef = useRef<THREE.Group>(null);
-  const orbitsGroupRef = useRef<THREE.Group>(null);
+  const circlesGroupRef = useRef<THREE.Group>(null);
   const dustRef = useRef<THREE.Points>(null);
-  const auroraMat1Ref = useRef<THREE.MeshBasicMaterial>(null);
-  const auroraMat2Ref = useRef<THREE.MeshBasicMaterial>(null);
   const nodeMeshRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const circleMeshRefs = useRef<Array<THREE.Mesh | null>>([]);
   const pointerRef = useRef({ x: 0, y: 0 });
   const smoothPointerRef = useRef({ x: 0, y: 0 });
 
@@ -58,10 +64,10 @@ export function Ambient3DBackground({ tabVisible }: Ambient3DBackgroundProps) {
     for (let i = 0; i < NODE_COUNT; i += 1) {
       const t = (i + 0.5) / NODE_COUNT;
       const angle = i * goldenAngle;
-      const radiusX = 3.4 * Math.sqrt(1 - (t - 0.5) * (t - 0.5) * 2.2);
+      const radiusX = 3.7 * Math.sqrt(1 - (t - 0.5) * (t - 0.5) * 2.1);
       const x = Math.cos(angle) * radiusX;
-      const y = (t - 0.5) * 4.2 + Math.sin(i * 1.7) * 0.35;
-      const z = Math.sin(angle) * 1.6 - 1.4;
+      const y = (t - 0.5) * 4.4 + Math.sin(i * 1.7) * 0.35;
+      const z = Math.sin(angle) * 1.5 - 1.3;
 
       nodes.push({
         basePos: [x, y, z],
@@ -95,51 +101,62 @@ export function Ambient3DBackground({ tabVisible }: Ambient3DBackgroundProps) {
     return { neuralNodes: nodes, networkEdgeGeo: edgeGeo };
   }, []);
 
-  // Dotted Fibonacci sphere
-  const sphereGeo = useMemo(() => {
-    const positions = new Float32Array(SPHERE_POINT_COUNT * 3);
-    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-    const radius = 1.95;
-
-    for (let i = 0; i < SPHERE_POINT_COUNT; i += 1) {
-      const y = 1 - (i / (SPHERE_POINT_COUNT - 1)) * 2;
-      const r = Math.sqrt(Math.max(0, 1 - y * y));
-      const theta = goldenAngle * i;
-      positions[i * 3] = Math.cos(theta) * r * radius;
-      positions[i * 3 + 1] = y * radius;
-      positions[i * 3 + 2] = Math.sin(theta) * r * radius;
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    return geo;
-  }, []);
-
-  // Orbital streak arcs around the dotted sphere
-  const orbitalStreaks = useMemo(() => {
-    const makeRing = (rx: number, rz: number, tiltX: number, tiltZ: number) => {
-      const pts: THREE.Vector3[] = [];
-      const segments = 56;
-      for (let i = 0; i <= segments; i += 1) {
-        const theta = (i / segments) * Math.PI * 2;
-        const v = new THREE.Vector3(
-          Math.cos(theta) * rx,
-          0,
-          Math.sin(theta) * rz
-        );
-        v.applyEuler(new THREE.Euler(tiltX, 0, tiltZ));
-        pts.push(v);
-      }
-      const curve = new THREE.CatmullRomCurve3(pts, true);
-      return new THREE.TubeGeometry(curve, 72, 0.011, 6, true);
-    };
-
-    return [
-      { geo: makeRing(2.45, 2.25, 0.48, 0.28), color: "#22D3EE", opacity: 0.34 },
-      { geo: makeRing(2.75, 2.4, -0.55, 0.42), color: "#8B5CF6", opacity: 0.3 },
-      { geo: makeRing(2.2, 2.6, 0.22, -0.62), color: "#A78BFA", opacity: 0.24 },
-    ];
-  }, []);
+  // Large spaced-out moving circles at distinct positions and depths (no spirals)
+  const circles = useMemo<FloatingCircleDef[]>(
+    () => [
+      {
+        basePos: [-2.9, 1.35, -2.4],
+        radius: 1.35,
+        thickness: 0.018,
+        color: "#22D3EE",
+        speed: 0.22,
+        phase: 0.0,
+        tiltX: 0.35,
+        tiltY: 0.25,
+      },
+      {
+        basePos: [2.85, -1.1, -2.6],
+        radius: 1.55,
+        thickness: 0.02,
+        color: "#8B5CF6",
+        speed: 0.18,
+        phase: 1.4,
+        tiltX: -0.28,
+        tiltY: -0.32,
+      },
+      {
+        basePos: [0.2, 0.2, -3.1],
+        radius: 2.15,
+        thickness: 0.016,
+        color: "#A78BFA",
+        speed: 0.14,
+        phase: 2.7,
+        tiltX: 0.18,
+        tiltY: -0.2,
+      },
+      {
+        basePos: [-2.4, -1.55, -2.0],
+        radius: 1.05,
+        thickness: 0.015,
+        color: "#38BDF8",
+        speed: 0.26,
+        phase: 3.9,
+        tiltX: -0.4,
+        tiltY: 0.3,
+      },
+      {
+        basePos: [2.45, 1.55, -2.2],
+        radius: 1.15,
+        thickness: 0.015,
+        color: "#22D3EE",
+        speed: 0.24,
+        phase: 5.1,
+        tiltX: 0.32,
+        tiltY: -0.38,
+      },
+    ],
+    []
+  );
 
   // Ambient floating particles
   const dustGeo = useMemo(() => {
@@ -166,59 +183,59 @@ export function Ambient3DBackground({ tabVisible }: Ambient3DBackgroundProps) {
     sp.x = THREE.MathUtils.lerp(sp.x, pointerRef.current.x, 0.06);
     sp.y = THREE.MathUtils.lerp(sp.y, pointerRef.current.y, 0.06);
 
-    // Cursor-reactive tilt & subtle shift on the neural network root
+    // Cursor-reactive tilt & shift on the neural network
     if (rootGroupRef.current) {
       rootGroupRef.current.rotation.y = THREE.MathUtils.lerp(
         rootGroupRef.current.rotation.y,
-        sp.x * 0.18 + Math.sin(t * 0.2) * 0.06,
+        sp.x * 0.2 + Math.sin(t * 0.2) * 0.06,
         0.06
       );
       rootGroupRef.current.rotation.x = THREE.MathUtils.lerp(
         rootGroupRef.current.rotation.x,
-        -sp.y * 0.12 + Math.cos(t * 0.17) * 0.04,
+        -sp.y * 0.14 + Math.cos(t * 0.17) * 0.04,
         0.06
       );
       rootGroupRef.current.position.x = THREE.MathUtils.lerp(
         rootGroupRef.current.position.x,
-        sp.x * 0.22,
+        sp.x * 0.24,
         0.05
       );
       rootGroupRef.current.position.y = THREE.MathUtils.lerp(
         rootGroupRef.current.position.y,
-        sp.y * 0.14 + Math.sin(t * 0.35) * 0.06,
+        sp.y * 0.16 + Math.sin(t * 0.35) * 0.06,
         0.05
       );
     }
 
-    // Continuous infinite-loop rotation on dotted sphere & orbital streaks
-    if (sphereGroupRef.current) {
-      sphereGroupRef.current.rotation.y = t * 0.11 + sp.x * 0.2;
-      sphereGroupRef.current.rotation.x = Math.sin(t * 0.14) * 0.18 - sp.y * 0.12;
+    // Large spaced-out moving circles: infinite drift + cursor tilt/shift
+    if (circlesGroupRef.current) {
+      circlesGroupRef.current.rotation.y = THREE.MathUtils.lerp(
+        circlesGroupRef.current.rotation.y,
+        sp.x * 0.14,
+        0.05
+      );
+      circlesGroupRef.current.rotation.x = THREE.MathUtils.lerp(
+        circlesGroupRef.current.rotation.x,
+        -sp.y * 0.1,
+        0.05
+      );
     }
 
-    if (orbitsGroupRef.current) {
-      orbitsGroupRef.current.rotation.z = t * 0.08;
-      orbitsGroupRef.current.rotation.y = -t * 0.06 + sp.x * 0.15;
-    }
-
-    // Cursor-reactive aurora glow
-    if (auroraGroupRef.current) {
-      auroraGroupRef.current.rotation.z = Math.sin(t * 0.2) * 0.16 + sp.x * 0.08;
-      auroraGroupRef.current.position.x = Math.sin(t * 0.16) * 0.4 + sp.x * 0.45;
-      auroraGroupRef.current.position.y = Math.cos(t * 0.14) * 0.25 + sp.y * 0.35;
-    }
-
-    const pointerMagnitude = Math.min(1, Math.hypot(sp.x, sp.y));
-    if (auroraMat1Ref.current) {
-      auroraMat1Ref.current.opacity = 0.075 + pointerMagnitude * 0.035;
-    }
-    if (auroraMat2Ref.current) {
-      auroraMat2Ref.current.opacity = 0.065 + pointerMagnitude * 0.035;
+    for (let i = 0; i < circles.length; i += 1) {
+      const mesh = circleMeshRefs.current[i];
+      if (!mesh) continue;
+      const c = circles[i];
+      mesh.position.x =
+        c.basePos[0] + Math.sin(t * c.speed + c.phase) * 0.35 + sp.x * 0.18;
+      mesh.position.y =
+        c.basePos[1] + Math.cos(t * c.speed * 0.9 + c.phase) * 0.28 + sp.y * 0.14;
+      mesh.rotation.x = c.tiltX + Math.sin(t * c.speed * 0.7 + c.phase) * 0.15;
+      mesh.rotation.y = c.tiltY + Math.cos(t * c.speed * 0.6 + c.phase) * 0.18;
     }
 
     // Nearest-node highlight & organic breathing pulse
-    const cursorWorldX = sp.x * 3.6;
-    const cursorWorldY = sp.y * 2.2;
+    const cursorWorldX = sp.x * 3.8;
+    const cursorWorldY = sp.y * 2.3;
     for (let i = 0; i < neuralNodes.length; i += 1) {
       const mesh = nodeMeshRefs.current[i];
       if (!mesh) continue;
@@ -230,19 +247,19 @@ export function Ambient3DBackground({ tabVisible }: Ambient3DBackgroundProps) {
         _tmpVec.x - cursorWorldX,
         _tmpVec.y - cursorWorldY
       );
-      const proximity = Math.max(0, 1 - dist / 2.2);
+      const proximity = Math.max(0, 1 - dist / 2.3);
       const targetScale = pulse + proximity * 0.75;
       mesh.scale.setScalar(
         THREE.MathUtils.lerp(mesh.scale.x, targetScale, 0.12)
       );
 
       const mat = mesh.material as THREE.MeshStandardMaterial;
-      mat.emissiveIntensity = 0.7 + proximity * 1.6;
-      mat.opacity = 0.55 + proximity * 0.4;
+      mat.emissiveIntensity = 0.75 + proximity * 1.65;
+      mat.opacity = 0.6 + proximity * 0.38;
     }
 
     if (dustRef.current) {
-      dustRef.current.rotation.y = t * 0.018;
+      dustRef.current.rotation.y = t * 0.016;
     }
   });
 
@@ -252,32 +269,27 @@ export function Ambient3DBackground({ tabVisible }: Ambient3DBackgroundProps) {
       <pointLight position={[3, 3, 2]} intensity={1.2} color="#8B5CF6" />
       <pointLight position={[-3, -2, 2]} intensity={1.0} color="#22D3EE" />
 
-      {/* Flowing cursor-reactive aurora ribbons */}
-      <group ref={auroraGroupRef} position={[0, 0.15, -3.6]}>
-        <mesh position={[-1.4, 0.8, 0]} rotation={[0.3, 0.2, 0.4]}>
-          <torusKnotGeometry args={[2.25, 0.45, 64, 12, 2, 3]} />
-          <meshBasicMaterial
-            ref={auroraMat1Ref}
-            color="#8B5CF6"
-            transparent
-            opacity={0.075}
-          />
-        </mesh>
-        <mesh position={[1.5, -0.6, -0.4]} rotation={[-0.2, -0.3, -0.3]}>
-          <torusKnotGeometry args={[1.95, 0.4, 56, 10, 3, 2]} />
-          <meshBasicMaterial
-            ref={auroraMat2Ref}
-            color="#22D3EE"
-            transparent
-            opacity={0.065}
-          />
-        </mesh>
+      {/* Large spaced-out moving circles */}
+      <group ref={circlesGroupRef}>
+        {circles.map((c, idx) => (
+          <mesh
+            key={idx}
+            ref={(el) => {
+              circleMeshRefs.current[idx] = el;
+            }}
+            position={c.basePos}
+            rotation={[c.tiltX, c.tiltY, 0]}
+          >
+            <torusGeometry args={[c.radius, c.thickness, 12, 72]} />
+            <meshBasicMaterial color={c.color} transparent opacity={0.26} />
+          </mesh>
+        ))}
       </group>
 
-      {/* Neural network + dotted sphere + orbital streaks */}
+      {/* 3D Neural Network */}
       <group ref={rootGroupRef}>
         <lineSegments geometry={networkEdgeGeo}>
-          <lineBasicMaterial color="#8B5CF6" transparent opacity={0.22} />
+          <lineBasicMaterial color="#8B5CF6" transparent opacity={0.24} />
         </lineSegments>
 
         {neuralNodes.map((node, idx) => (
@@ -294,45 +306,19 @@ export function Ambient3DBackground({ tabVisible }: Ambient3DBackgroundProps) {
               emissive={node.color}
               emissiveIntensity={0.75}
               transparent
-              opacity={0.6}
+              opacity={0.62}
             />
           </mesh>
         ))}
-
-        {/* Dotted Fibonacci sphere */}
-        <group ref={sphereGroupRef} position={[0, 0, -1.5]}>
-          <points geometry={sphereGeo}>
-            <pointsMaterial
-              color="#67E8F9"
-              size={0.032}
-              transparent
-              opacity={0.45}
-              sizeAttenuation
-            />
-          </points>
-        </group>
-
-        {/* Orbital streak rings */}
-        <group ref={orbitsGroupRef} position={[0, 0, -1.5]}>
-          {orbitalStreaks.map((ring, idx) => (
-            <mesh key={idx} geometry={ring.geo}>
-              <meshBasicMaterial
-                color={ring.color}
-                transparent
-                opacity={ring.opacity}
-              />
-            </mesh>
-          ))}
-        </group>
       </group>
 
-      {/* Deep ambient star/commit dust */}
+      {/* Deep ambient particles */}
       <points ref={dustRef} geometry={dustGeo}>
         <pointsMaterial
           color="#A5F3FC"
           size={0.03}
           transparent
-          opacity={0.35}
+          opacity={0.32}
           sizeAttenuation
         />
       </points>

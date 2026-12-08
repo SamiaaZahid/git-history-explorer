@@ -466,7 +466,7 @@ export function ExplorerView() {
               </button>
             </div>
           ) : viewMode === "3d" ? (
-            <div className="flex-1 min-h-[540px] rounded-lg border border-outline-variant bg-surface-container-lowest/60 overflow-hidden">
+            <div className="h-[560px] lg:h-[calc(100vh-140px)] min-h-[540px] rounded-xl border border-white/[0.1] bg-[#0B0C16]/75 backdrop-blur-md overflow-hidden">
               <CommitGraph3D
                 commits={filteredCommits}
                 branches={branches}
@@ -490,14 +490,24 @@ export function ExplorerView() {
                   key={commit.hash}
                   type="button"
                   onClick={() => setSelectedHash(commit.hash)}
-                  className={`relative w-full text-left p-3.5 rounded-lg border flex items-center gap-4 transition-colors duration-state-change ${
+                  title={
+                    isMerge
+                      ? `Merge commit (${commit.parents.length} parents) on ${commit.branch} — ${commit.shortHash}`
+                      : `Commit on ${commit.branch} — ${commit.shortHash}`
+                  }
+                  className={`tile-interactive group relative w-full text-left p-3.5 rounded-xl border backdrop-blur-md flex items-center gap-4 ${
                     isSelected
-                      ? "bg-surface-container-high border-electric-violet"
-                      : "bg-surface-container-low/75 border-outline-variant hover:border-electric-violet/60 hover:bg-surface-container"
+                      ? "bg-[#191736]/85 border-electric-violet shadow-[0_8px_24px_rgba(139,92,246,0.2)]"
+                      : "bg-[#111320]/75 border-white/[0.1] hover:border-white/[0.2] hover:bg-[#16192B]/85"
                   }`}
                 >
-                  {/* Branch Lane SVG */}
+                  {/* Branch Lane SVG + Circle Meaning Tooltip */}
                   <div className="relative w-20 h-12 shrink-0 flex items-center">
+                    <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute -top-7 left-0 z-20 whitespace-nowrap px-2 py-0.5 rounded-md bg-[#0E101C]/95 border border-secondary/45 font-mono text-[10px] text-secondary shadow-lg">
+                      {isMerge
+                        ? `Merge circle (${commit.parents.length} parents)`
+                        : `Commit circle • ${commit.branch}`}
+                    </span>
                     <svg
                       className="w-20 h-10"
                       viewBox="0 0 80 40"

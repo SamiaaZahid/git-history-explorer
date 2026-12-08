@@ -64,8 +64,11 @@ function ModuleNode({ data }: NodeProps<Node<ModuleNodeData>>) {
         position={Position.Top}
         className="!w-2 !h-2 !bg-secondary !border-0"
       />
-      <div className="flex items-center justify-between gap-2 mb-1.5">
-        <span className="font-mono text-mono-md text-on-surface font-medium truncate">
+      <div className="flex items-start justify-between gap-2 mb-1.5">
+        <span
+          title={module.name}
+          className="font-mono text-mono-md text-on-surface font-medium break-words leading-snug"
+        >
           {module.name}
         </span>
         <span className="px-1.5 py-0.5 rounded-sm bg-surface-container-high font-mono text-mono-sm text-secondary shrink-0">

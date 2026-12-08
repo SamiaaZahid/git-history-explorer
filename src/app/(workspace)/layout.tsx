@@ -88,7 +88,7 @@ function WorkspaceShell({ children }: { children: ReactNode }) {
   }, [repoId]);
 
   return (
-    <div className="relative min-h-screen flex flex-col lg:flex-row bg-background text-on-surface overflow-x-hidden">
+    <div className="relative min-h-screen flex flex-col lg:flex-row bg-transparent text-on-surface overflow-x-hidden">
       {/* Subtle static ambient backdrop */}
       <div
         className="pointer-events-none fixed inset-0 overflow-hidden"

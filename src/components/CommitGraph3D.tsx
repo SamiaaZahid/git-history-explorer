@@ -170,7 +170,19 @@ export function CommitGraph3D({
   }, [focusHash, parentMap, childMap]);
 
   const hoveredNode = hoveredHash ? nodeById.get(hoveredHash) ?? null : null;
+  const selectedNode = selectedHash ? nodeById.get(selectedHash) ?? null : null;
+  const inspectedNode = hoveredNode ?? selectedNode;
   const showPulses = animationsEnabled && tabVisible && links.length <= 400;
+
+  useEffect(() => {
+    if (nodes.length === 0) return;
+    const t1 = setTimeout(() => fgRef.current?.zoomToFit?.(350, 48), 180);
+    const t2 = setTimeout(() => fgRef.current?.zoomToFit?.(350, 48), 600);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [nodes.length]);
 
   return (
     <div ref={containerRef} className="relative w-full h-full min-h-[540px]">
@@ -182,12 +194,14 @@ export function CommitGraph3D({
         backgroundColor="rgba(10,10,15,0)"
         showNavInfo={false}
         nodeLabel=""
-        nodeRelSize={4.5}
+        nodeRelSize={5}
+        nodeOpacity={0.95}
+        linkOpacity={0.7}
         nodeVal={(node) => {
           const n = node as CommitNode3D;
-          if (n.id === focusHash) return 5;
-          if (n.commit.isMerge) return 3.5;
-          return 2;
+          if (n.id === focusHash) return 5.5;
+          if (n.commit.isMerge) return 3.8;
+          return 2.4;
         }}
         nodeColor={(node) => {
           const n = node as CommitNode3D;
@@ -213,7 +227,7 @@ export function CommitGraph3D({
           };
           const sId = typeof l.source === "string" ? l.source : l.source.id;
           const tId = typeof l.target === "string" ? l.target : l.target.id;
-          return sId === focusHash || tId === focusHash ? 2.4 : 1.0;
+          return sId === focusHash || tId === focusHash ? 2.8 : 1.4;
         }}
         linkDirectionalArrowLength={3.5}
         linkDirectionalArrowRelPos={0.9}
@@ -221,6 +235,9 @@ export function CommitGraph3D({
         linkDirectionalParticleSpeed={0.006}
         linkDirectionalParticleWidth={1.8}
         enableNodeDrag={true}
+        onEngineStop={() => {
+          fgRef.current?.zoomToFit?.(350, 48);
+        }}
         onNodeDragEnd={(node) => {
           // Spring back to deterministic branch-lane & time-axis position
           const n = node as CommitNode3D;
@@ -253,21 +270,31 @@ export function CommitGraph3D({
         </div>
       )}
 
-      {/* Hover Pop-up */}
-      {hoveredNode && (
-        <div className="pointer-events-none absolute bottom-4 left-4 max-w-sm p-3.5 rounded-lg bg-surface-container-high/90 border border-electric-violet/50 backdrop-blur-md shadow-xl flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-2 font-mono text-mono-sm">
-            <span className="text-secondary">{hoveredNode.commit.shortHash}</span>
+      {/* Hover / Click Circle Meaning Label */}
+      {inspectedNode && (
+        <div className="pointer-events-none absolute bottom-4 left-4 max-w-sm p-3.5 rounded-xl bg-[#111320]/90 border border-electric-violet/50 backdrop-blur-md shadow-xl flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+            <span className="px-2 py-0.5 rounded-full bg-secondary/15 border border-secondary/40 text-secondary">
+              {inspectedNode.commit.parents.length > 1
+                ? `Merge circle (${inspectedNode.commit.parents.length} parents)`
+                : `Commit circle • ${inspectedNode.commit.branch}`}
+            </span>
             <span className="text-on-surface-variant">
-              {hoveredNode.commit.branch}
+              {hoveredNode ? "Hovered" : "Selected"}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 font-mono text-mono-sm">
+            <span className="text-secondary">{inspectedNode.commit.shortHash}</span>
+            <span className="text-on-surface-variant truncate">
+              {inspectedNode.commit.author}
             </span>
           </div>
           <p className="font-title text-title-sm text-on-surface line-clamp-2">
-            {hoveredNode.commit.message}
+            {inspectedNode.commit.message}
           </p>
           <p className="font-mono text-mono-sm text-on-surface-variant">
-            {hoveredNode.commit.author} • {hoveredNode.commit.filesChanged} files •{" "}
-            {hoveredNode.commit.date.slice(0, 10)}
+            {inspectedNode.commit.filesChanged} files •{" "}
+            {inspectedNode.commit.date.slice(0, 10)}
           </p>
         </div>
       )}

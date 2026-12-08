@@ -521,6 +521,8 @@ function resolvePythonImport(
   return null;
 }
 
+const inFlightModuleAnalyses = new Map<string, Promise<ModuleAnalysisResult>>();
+
 /**
  * Analyzes modules and real source-code import dependencies on the repository's default branch.
  * Structure is derived strictly from real folder organization and parsed imports—never from AI.
@@ -535,6 +537,36 @@ export async function analyzeRepositoryModules(
     repoDir,
     defaultBranch
   );
+
+  const flightKey = `${cacheKey ?? repoDir}:${headSha}`;
+  const existingFlight = inFlightModuleAnalyses.get(flightKey);
+  if (existingFlight) {
+    return existingFlight;
+  }
+
+  const work = runModuleAnalysis(
+    repoDir,
+    defaultBranch,
+    ref,
+    headSha,
+    commits,
+    cacheKey
+  ).finally(() => {
+    inFlightModuleAnalyses.delete(flightKey);
+  });
+
+  inFlightModuleAnalyses.set(flightKey, work);
+  return work;
+}
+
+async function runModuleAnalysis(
+  repoDir: string,
+  defaultBranch: string,
+  ref: string,
+  headSha: string,
+  commits: Commit[] = [],
+  cacheKey?: string
+): Promise<ModuleAnalysisResult> {
 
   // Check disk cache and optional Neon DB cache if cacheKey is provided
   const cachePath = cacheKey

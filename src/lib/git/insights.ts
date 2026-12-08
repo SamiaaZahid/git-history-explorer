@@ -173,9 +173,10 @@ export function computeRepoInsights(
     color: LANG_COLORS[idx % LANG_COLORS.length],
   }));
 
-  // 4. Files that change together (real co-change pairs across commits)
+  // 4. Files that change together (real co-change pairs across recent commits)
   const pairCounts = new Map<string, CoChangePair>();
-  for (const c of commits) {
+  const coChangeWindow = commits.slice(0, 400);
+  for (const c of coChangeWindow) {
     const files = [...new Set(c.files ?? [])].slice(0, 20).sort();
     for (let i = 0; i < files.length; i += 1) {
       for (let j = i + 1; j < files.length; j += 1) {

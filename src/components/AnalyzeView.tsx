@@ -204,7 +204,7 @@ export function AnalyzeView() {
     activeIndex >= 0 ? activeIndex + 1 : Math.max(completedCount, 1);
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-on-surface">
+    <div className="min-h-screen flex flex-col bg-transparent text-on-surface">
       {/* Top Bar */}
       <header className="w-full max-w-5xl mx-auto px-gutter-lg py-gutter-lg flex items-center justify-between gap-4">
         <Link
