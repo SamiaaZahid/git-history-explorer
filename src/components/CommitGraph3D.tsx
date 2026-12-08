@@ -59,6 +59,7 @@ export function CommitGraph3D({
     null
   );
   const mountedRef = useRef(false);
+  const hasFittedRef = useRef(false);
   const [size, setSize] = useState({ width: 720, height: 540 });
   const [hoveredHash, setHoveredHash] = useState<string | null>(null);
   const [tabVisible, setTabVisible] = useState(true);
@@ -182,24 +183,29 @@ export function CommitGraph3D({
     };
   }, []);
 
-  const safeZoomToFit = useCallback((ms = 350, pad = 48) => {
+  const safeZoomToFit = useCallback((pad = 48) => {
     if (!mountedRef.current || !containerRef.current?.isConnected) return;
     const fg = fgRef.current;
     if (!fg || typeof fg.zoomToFit !== "function") return;
     try {
-      fg.zoomToFit(ms, pad);
+      // Duration 0 avoids @tweenjs/tween.js cancellation races ("t.remove is not a function").
+      fg.zoomToFit(0, pad);
     } catch {
-      // Ignore unmount or unready Three/Tween race during navigation.
+      // Ignore unmount or unready Three race during navigation.
     }
   }, []);
 
   useEffect(() => {
+    hasFittedRef.current = false;
     if (nodes.length === 0) return;
-    const t1 = setTimeout(() => safeZoomToFit(350, 48), 180);
-    const t2 = setTimeout(() => safeZoomToFit(350, 48), 600);
+    const t1 = setTimeout(() => {
+      if (!hasFittedRef.current) {
+        safeZoomToFit(48);
+        hasFittedRef.current = true;
+      }
+    }, 180);
     return () => {
       clearTimeout(t1);
-      clearTimeout(t2);
     };
   }, [nodes.length, safeZoomToFit]);
 
@@ -255,7 +261,10 @@ export function CommitGraph3D({
         linkDirectionalParticleWidth={1.8}
         enableNodeDrag={true}
         onEngineStop={() => {
-          safeZoomToFit(350, 48);
+          if (!hasFittedRef.current) {
+            safeZoomToFit(48);
+            hasFittedRef.current = true;
+          }
         }}
         onNodeDragEnd={(node) => {
           // Spring back to deterministic branch-lane & time-axis position
@@ -276,7 +285,7 @@ export function CommitGraph3D({
       {/* Reset View button */}
       <button
         type="button"
-        onClick={() => safeZoomToFit(450, 40)}
+        onClick={() => safeZoomToFit(40)}
         className="absolute top-3 right-3 px-3 py-1.5 rounded-md bg-surface-container/90 border border-outline-variant hover:border-secondary font-mono text-mono-sm text-on-surface backdrop-blur-md"
       >
         Reset view
