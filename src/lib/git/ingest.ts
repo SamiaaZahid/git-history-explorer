@@ -110,12 +110,46 @@ function classifyGitError(err: unknown): RepoIngestionError {
   ) {
     return RepoErrors.networkFailure(message);
   }
-  return new RepoIngestionError(
-    "INTERNAL_ERROR",
-    message || "Unexpected error during repository ingestion.",
-    "Retry the analysis or verify the repository is accessible.",
-    500
-  );
+  const branchMatch = /Could not find (?:origin\/)?([^\s.]+)/i.exec(message);
+  if (branchMatch) {
+    return RepoErrors.branchNotFound(branchMatch[1]);
+  }
+  if (/empty|no commits/i.test(message)) {
+    return RepoErrors.emptyRepo("repository");
+  }
+  return RepoErrors.cloneFailed(message);
+}
+
+/**
+ * Resolves the default branch name from remote HEAD symref, falling back in order
+ * to main, master, develop, and finally the first branch found.
+ */
+export function resolveDefaultBranchName(
+  branchNames: string[],
+  headSymrefTarget?: string,
+  headOid?: string,
+  refs: Array<{ ref: string; oid: string }> = []
+): string {
+  const symrefName = headSymrefTarget?.startsWith("refs/heads/")
+    ? headSymrefTarget.replace("refs/heads/", "")
+    : headSymrefTarget;
+  if (symrefName && branchNames.includes(symrefName)) {
+    return symrefName;
+  }
+  if (headOid) {
+    const matching = refs.find(
+      (r) => r.ref.startsWith("refs/heads/") && r.oid === headOid
+    );
+    if (matching) {
+      return matching.ref.replace("refs/heads/", "");
+    }
+  }
+  for (const candidate of ["main", "master", "develop"]) {
+    if (branchNames.includes(candidate)) {
+      return candidate;
+    }
+  }
+  return branchNames[0] ?? "HEAD";
 }
 
 async function countTrackedFiles(repoDir: string): Promise<number> {
@@ -142,7 +176,8 @@ export async function ingestRepository(
   // Check remote refs first to verify visibility, branch count, and head SHA.
   let remoteRefs: Awaited<ReturnType<typeof git.listServerRefs>> = [];
   let remoteHeadSha = "";
-  let defaultBranchName = "main";
+  let headSymrefTarget: string | undefined;
+  let defaultBranchName = "HEAD";
 
   try {
     onProgress({
@@ -160,12 +195,17 @@ export async function ingestRepository(
     const headRef = headRefs.find((r) => r.ref === "HEAD");
     if (headRef) {
       remoteHeadSha = headRef.oid;
-      if (headRef.target?.startsWith("refs/heads/")) {
-        defaultBranchName = headRef.target.replace("refs/heads/", "");
-      }
+      headSymrefTarget = headRef.target;
     }
 
     remoteRefs = headRefs.filter((r) => r.ref.startsWith("refs/heads/"));
+    const branchNames = remoteRefs.map((r) => r.ref.replace("refs/heads/", ""));
+    defaultBranchName = resolveDefaultBranchName(
+      branchNames,
+      headSymrefTarget,
+      remoteHeadSha,
+      remoteRefs
+    );
   } catch (err) {
     const classified = classifyGitError(err);
     // If offline or rate-limited but we already have a cached manifest for this URL, serve it.
@@ -196,7 +236,7 @@ export async function ingestRepository(
     throw classified;
   }
 
-  if (remoteRefs.length === 0) {
+  if (remoteRefs.length === 0 && !remoteHeadSha) {
     throw RepoErrors.emptyRepo(parsed.fullName);
   }
 
@@ -249,7 +289,9 @@ export async function ingestRepository(
       http,
       dir: repoDir,
       url: parsed.cloneUrl,
+      ref: defaultBranchName === "HEAD" ? undefined : defaultBranchName,
       singleBranch: false,
+      noCheckout: true,
       depth: MAX_COMMITS_PER_BRANCH + 1,
       onProgress: async () => {
         const now = Date.now();

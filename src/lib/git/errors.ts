@@ -5,6 +5,8 @@ export type RepoErrorCode =
   | "INVALID_URL"
   | "PRIVATE_OR_NOT_FOUND"
   | "EMPTY_REPO"
+  | "BRANCH_NOT_FOUND"
+  | "CLONE_FAILED"
   | "REPO_TOO_LARGE"
   | "TOO_MANY_BRANCHES"
   | "TOO_MANY_COMMITS"
@@ -121,10 +123,32 @@ export const RepoErrors = {
     return new RepoIngestionError(
       "NETWORK_ERROR",
       detail
-        ? `Network error while contacting GitHub: ${detail}`
-        : "Network error while contacting GitHub.",
+        ? `Could not reach GitHub (${detail}).`
+        : "Could not reach GitHub over the network.",
       "Check your internet connection and retry, or open a previously cached repository.",
       502
+    );
+  },
+
+  branchNotFound(branchName?: string): RepoIngestionError {
+    return new RepoIngestionError(
+      "BRANCH_NOT_FOUND",
+      branchName
+        ? `Could not find branch "${branchName}" in this repository.`
+        : "Could not find a default branch in this repository.",
+      "Verify the repository has at least one branch with commits and retry.",
+      422
+    );
+  },
+
+  cloneFailed(detail?: string): RepoIngestionError {
+    return new RepoIngestionError(
+      "CLONE_FAILED",
+      detail
+        ? `Could not clone this repository: ${detail}`
+        : "Could not clone this repository.",
+      "Verify the repository URL is public and try again.",
+      500
     );
   },
 };

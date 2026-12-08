@@ -6,7 +6,7 @@ import type {
   CommitDetail,
   CommitFileChange,
 } from "@/lib/types";
-import { RepoIngestionError } from "./errors";
+import { RepoErrors, RepoIngestionError } from "./errors";
 import {
   assertBranchLimit,
   assertCommitLimit,
@@ -221,7 +221,17 @@ async function discoverBranches(
   const useRemote = remoteBranches.length > 0;
   const rawNames = useRemote
     ? remoteBranches
-    : await git.listBranches({ fs, dir: repoDir });
+    : (await git.listBranches({ fs, dir: repoDir })).filter((b) => b !== "HEAD");
+
+  if (rawNames.length === 0) {
+    // Handle detached HEAD repositories with at least one commit.
+    try {
+      await git.resolveRef({ fs, dir: repoDir, ref: "HEAD" });
+      return [{ name: "HEAD", ref: "HEAD", isDefault: true }];
+    } catch {
+      throw RepoErrors.emptyRepo("repository");
+    }
+  }
 
   const defaultName =
     preferredDefault && rawNames.includes(preferredDefault)
@@ -230,7 +240,9 @@ async function discoverBranches(
       ? "main"
       : rawNames.includes("master")
       ? "master"
-      : rawNames[0] ?? "main";
+      : rawNames.includes("develop")
+      ? "develop"
+      : rawNames[0];
 
   const sorted = [...rawNames].sort((a, b) => {
     if (a === defaultName) return -1;

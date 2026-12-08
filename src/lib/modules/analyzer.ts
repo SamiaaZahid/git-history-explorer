@@ -151,9 +151,19 @@ async function resolveDefaultBranchRef(
     defaultBranch,
     `refs/heads/${defaultBranch}`,
     `refs/remotes/origin/${defaultBranch}`,
+    "main",
+    "refs/heads/main",
+    "refs/remotes/origin/main",
+    "master",
+    "refs/heads/master",
+    "refs/remotes/origin/master",
+    "develop",
+    "refs/heads/develop",
+    "refs/remotes/origin/develop",
     "HEAD",
   ];
   for (const candidate of candidates) {
+    if (!candidate) continue;
     try {
       const sha = await git.resolveRef({ fs, dir: repoDir, ref: candidate });
       return { ref: candidate, sha };
