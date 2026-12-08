@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { SceneProvider } from "@/components/SceneProvider";
 import "./globals.css";
 
 const inter = Inter({
@@ -40,7 +41,7 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-background text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary min-h-screen">
-        {children}
+        <SceneProvider>{children}</SceneProvider>
       </body>
     </html>
   );
