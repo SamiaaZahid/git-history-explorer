@@ -4,6 +4,10 @@ import path from "node:path";
 import git from "isomorphic-git";
 import http from "isomorphic-git/http/node";
 import type { Branch, Commit, RepoSummary } from "@/lib/types";
+import {
+  readRepoManifestFromDb,
+  saveRepoManifestToDb,
+} from "@/lib/db/neon";
 import { buildCommitGraph } from "./graph";
 import { RepoErrors, RepoIngestionError } from "./errors";
 import {
@@ -62,7 +66,7 @@ export async function readCachedManifest(
     const raw = await fsp.readFile(getManifestPath(cacheKey), "utf8");
     return JSON.parse(raw) as CachedRepoManifest;
   } catch {
-    return null;
+    return await readRepoManifestFromDb(cacheKey);
   }
 }
 
@@ -76,6 +80,7 @@ async function writeCachedManifest(
     JSON.stringify(manifest, null, 2),
     "utf8"
   );
+  await saveRepoManifestToDb(cacheKey, manifest);
 }
 
 function classifyGitError(err: unknown): RepoIngestionError {

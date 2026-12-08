@@ -9,6 +9,10 @@ import {
   readAiCache,
   writeAiCache,
 } from "@/lib/ai/llm";
+import {
+  readModuleSnapshotFromDb,
+  saveModuleSnapshotToDb,
+} from "@/lib/db/neon";
 import type { Commit, Dependency, Module } from "@/lib/types";
 import {
   parseJavaImports,
@@ -522,7 +526,7 @@ export async function analyzeRepositoryModules(
     defaultBranch
   );
 
-  // Check disk cache if cacheKey is provided
+  // Check disk cache and optional Neon DB cache if cacheKey is provided
   const cachePath = cacheKey
     ? path.join(process.cwd(), ".cache", "repos", cacheKey, "modules.json")
     : null;
@@ -534,7 +538,13 @@ export async function analyzeRepositoryModules(
         return cached;
       }
     } catch {
-      // Cache miss
+      // Disk cache miss; try optional DB snapshot
+    }
+    if (cacheKey) {
+      const dbSnapshot = await readModuleSnapshotFromDb(cacheKey, headSha);
+      if (dbSnapshot && Array.isArray(dbSnapshot.modules)) {
+        return dbSnapshot;
+      }
     }
   }
 
@@ -799,6 +809,9 @@ export async function analyzeRepositoryModules(
   if (cachePath) {
     await fsp.mkdir(path.dirname(cachePath), { recursive: true });
     await fsp.writeFile(cachePath, JSON.stringify(result, null, 2), "utf8");
+    if (cacheKey) {
+      await saveModuleSnapshotToDb(cacheKey, result);
+    }
   }
 
   return result;

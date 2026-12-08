@@ -1,6 +1,7 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { listReposFromDb } from "@/lib/db/neon";
 import { RepoErrors, RepoIngestionError } from "@/lib/git/errors";
 import { readCachedManifest } from "@/lib/git/ingest";
 import { startIngestionJob } from "@/lib/git/jobs";
@@ -15,25 +16,39 @@ export const dynamic = "force-dynamic";
  */
 export async function GET() {
   const cacheRoot = path.join(process.cwd(), ".cache", "repos");
+  const byId = new Map<
+    string,
+    { id: string; cachedAt: string; summary: import("@/lib/types").RepoSummary }
+  >();
+
   try {
     const entries = await fsp.readdir(cacheRoot, { withFileTypes: true });
-    const repos = [];
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
       const manifest = await readCachedManifest(entry.name);
       if (manifest) {
-        repos.push({
+        byId.set(entry.name, {
           id: entry.name,
           cachedAt: manifest.cachedAt,
           summary: manifest.summary,
         });
       }
     }
-    repos.sort((a, b) => b.cachedAt.localeCompare(a.cachedAt));
-    return NextResponse.json({ repos });
   } catch {
-    return NextResponse.json({ repos: [] });
+    // .cache/repos may not exist yet.
   }
+
+  const dbRepos = await listReposFromDb();
+  for (const item of dbRepos) {
+    if (!byId.has(item.id)) {
+      byId.set(item.id, item);
+    }
+  }
+
+  const repos = Array.from(byId.values()).sort((a, b) =>
+    b.cachedAt.localeCompare(a.cachedAt)
+  );
+  return NextResponse.json({ repos });
 }
 
 /**
