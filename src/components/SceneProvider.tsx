@@ -181,7 +181,7 @@ export function SceneProvider({ children }: { children: ReactNode }) {
         {mounted && sceneEnabled && (
           <div
             className={`absolute inset-0 transition-opacity duration-500 ${
-              isLanding ? "opacity-100" : "opacity-35"
+              isLanding ? "opacity-100" : "opacity-15"
             }`}
           >
             <SceneCanvasErrorBoundary>
