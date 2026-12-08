@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Suspense, useEffect, useState } from "react";
 import { CommandPalette } from "@/components/CommandPalette";
+import { CommitCatWidget } from "@/components/CommitCatWidget";
 import { Sidebar } from "@/components/Sidebar";
 import type { Module, RepoSummary } from "@/lib/types";
 import { useActiveRepoId } from "@/lib/useActiveRepoId";
@@ -87,6 +88,13 @@ function WorkspaceShell({ children }: { children: ReactNode }) {
           }}
         />
         <div
+          className="absolute top-16 right-12 w-72 h-72 rounded-full border border-electric-violet/20 animate-ambient-3d"
+          style={{
+            background:
+              "radial-gradient(circle at 30% 30%, rgba(34,211,238,0.12), transparent 68%)",
+          }}
+        />
+        <div
           className="absolute inset-0 opacity-50"
           style={{
             backgroundImage:
@@ -116,6 +124,11 @@ function WorkspaceShell({ children }: { children: ReactNode }) {
         repo={repo}
         repoId={repoId}
         modules={modules}
+      />
+
+      <CommitCatWidget
+        repoId={repoId}
+        repoName={repoId ? repo.fullName : undefined}
       />
     </div>
   );

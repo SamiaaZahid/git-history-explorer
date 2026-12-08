@@ -26,6 +26,40 @@
   vertical-align: middle;
 }
 
+@keyframes commit-cat-float {
+  0%,
+  100% {
+    transform: perspective(600px) rotateX(4deg) rotateY(-6deg) translateY(0px);
+    opacity: 0.96;
+  }
+  50% {
+    transform: perspective(600px) rotateX(-4deg) rotateY(6deg) translateY(-5px);
+    opacity: 1;
+  }
+}
+
+@keyframes ambient-3d-drift {
+  0%,
+  100% {
+    transform: perspective(900px) rotateX(18deg) rotateY(-12deg) translate3d(0, 0, 0);
+    opacity: 0.22;
+  }
+  50% {
+    transform: perspective(900px) rotateX(14deg) rotateY(10deg) translate3d(0, -14px, 0);
+    opacity: 0.32;
+  }
+}
+
+.animate-commit-cat {
+  animation: commit-cat-float 5.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-ambient-3d {
+  animation: ambient-3d-drift 12s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

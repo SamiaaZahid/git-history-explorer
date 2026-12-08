@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CommandPalette } from "@/components/CommandPalette";
+import { CommitCatWidget } from "@/components/CommitCatWidget";
 import type { SampleRepo } from "@/lib/types";
 
 interface LandingViewProps {
@@ -49,7 +50,15 @@ export function LandingView({ sampleRepos }: LandingViewProps) {
 
   return (
     <div className="relative min-h-screen flex flex-col overflow-hidden bg-background">
-      {/* Faint Static Commit Graph Background */}
+      {/* Faint Static Commit Graph + Subtle 3D Ambient Accent */}
+      <div
+        className="pointer-events-none absolute top-20 right-16 w-80 h-80 rounded-full border border-secondary/20 animate-ambient-3d"
+        aria-hidden="true"
+        style={{
+          background:
+            "radial-gradient(circle at 35% 35%, rgba(139,92,246,0.18), transparent 70%)",
+        }}
+      />
       <svg
         className="pointer-events-none absolute inset-0 w-full h-full opacity-30"
         viewBox="0 0 1440 900"
@@ -299,6 +308,8 @@ export function LandingView({ sampleRepos }: LandingViewProps) {
         isOpen={paletteOpen}
         onClose={() => setPaletteOpen(false)}
       />
+
+      <CommitCatWidget />
     </div>
   );
 }
