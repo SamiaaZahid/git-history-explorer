@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CommandPalette } from "@/components/CommandPalette";
-import { CommitCatWidget } from "@/components/CommitCatWidget";
 import { GlassPanel } from "@/components/GlassPanel";
 import { IntroSplash } from "@/components/IntroSplash";
 import type { SampleRepo } from "@/lib/types";
@@ -301,8 +300,6 @@ export function LandingView({ sampleRepos }: LandingViewProps) {
         isOpen={paletteOpen}
         onClose={() => setPaletteOpen(false)}
       />
-
-      <CommitCatWidget />
     </div>
   );
 }
