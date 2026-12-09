@@ -89,9 +89,14 @@ function ProfileAvatar({
   alt: string;
   sizeClass?: string;
 }) {
-  const [failed, setFailed] = useState(false);
+  const identiconUrl = `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(
+    alt
+  )}`;
+  const candidates = src && src !== identiconUrl ? [src, identiconUrl] : [identiconUrl];
+  const [index, setIndex] = useState(0);
+  const activeSrc = candidates[index];
 
-  if (!src || failed) {
+  if (!activeSrc) {
     const gradientClass =
       AVATAR_GRADIENTS[hashString(alt) % AVATAR_GRADIENTS.length];
     return (
@@ -108,10 +113,10 @@ function ProfileAvatar({
 
   return (
     <img
-      src={src}
+      src={activeSrc}
       alt={alt}
       title={alt}
-      onError={() => setFailed(true)}
+      onError={() => setIndex((prev) => prev + 1)}
       className={`${sizeClass} rounded-full object-cover border border-white/20 bg-surface-container shrink-0`}
     />
   );

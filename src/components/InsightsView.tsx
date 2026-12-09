@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ContributorAvatar } from "@/components/Contributors";
 import { GlassPanel } from "@/components/GlassPanel";
 import { useActiveRepoId } from "@/lib/useActiveRepoId";
 import type {
@@ -371,9 +372,7 @@ export function InsightsView() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-8 h-8 rounded-full bg-primary-container border border-electric-violet/40 flex items-center justify-center font-mono text-mono-sm text-on-primary-container shrink-0">
-                        {person.initials}
-                      </span>
+                      <ContributorAvatar person={person} sizeClass="w-8 h-8" />
                       <span className="font-title text-title-md text-on-surface truncate">
                         {person.name}
                       </span>

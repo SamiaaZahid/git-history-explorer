@@ -38,30 +38,49 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-function resolveContributorAvatarUrl(name: string, email?: string): string | undefined {
+const GITHUB_USERNAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/;
+
+function resolveContributorIdentity(
+  name: string,
+  email?: string
+): { githubUsername?: string; avatarUrl?: string } {
   const cleanEmail = email?.trim() ?? "";
   if (cleanEmail) {
-    const ghIdMatch = /^(\d+)\+[^@]+@users\.noreply\.github\.com$/i.exec(cleanEmail);
+    const ghIdMatch = /^(\d+)\+([^@]+)@users\.noreply\.github\.com$/i.exec(cleanEmail);
     if (ghIdMatch) {
-      return `https://avatars.githubusercontent.com/u/${ghIdMatch[1]}?s=64&v=4`;
+      return {
+        githubUsername: ghIdMatch[2],
+        avatarUrl: `https://avatars.githubusercontent.com/u/${ghIdMatch[1]}?s=64&v=4`,
+      };
     }
     const ghUserMatch = /^([^@+]+)@users\.noreply\.github\.com$/i.exec(cleanEmail);
     if (ghUserMatch) {
-      return `https://github.com/${encodeURIComponent(ghUserMatch[1])}.png?size=64`;
-    }
-    if (cleanEmail.includes("@")) {
-      const hash = createHash("sha256")
-        .update(cleanEmail.toLowerCase())
-        .digest("hex");
-      return `https://www.gravatar.com/avatar/${hash}?s=64&d=404`;
+      const username = ghUserMatch[1];
+      return {
+        githubUsername: username,
+        avatarUrl: `https://github.com/${encodeURIComponent(username)}.png?size=64`,
+      };
     }
   }
 
   const cleanName = name.trim();
-  if (/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(cleanName)) {
-    return `https://github.com/${encodeURIComponent(cleanName)}.png?size=64`;
+  if (GITHUB_USERNAME_RE.test(cleanName)) {
+    return {
+      githubUsername: cleanName,
+      avatarUrl: `https://github.com/${encodeURIComponent(cleanName)}.png?size=64`,
+    };
   }
-  return undefined;
+
+  if (cleanEmail.includes("@")) {
+    const hash = createHash("sha256")
+      .update(cleanEmail.toLowerCase())
+      .digest("hex");
+    return {
+      avatarUrl: `https://www.gravatar.com/avatar/${hash}?s=64&d=404`,
+    };
+  }
+
+  return {};
 }
 
 /**
@@ -119,10 +138,12 @@ export function computeRepoInsights(
           topModule = mod;
         }
       }
+      const identity = resolveContributorIdentity(item.name, item.email);
       return {
         name: item.name,
         email: item.email,
-        avatarUrl: resolveContributorAvatarUrl(item.name, item.email),
+        githubUsername: identity.githubUsername,
+        avatarUrl: identity.avatarUrl,
         initials: getInitials(item.name),
         commits: item.commits,
         additions: item.additions,

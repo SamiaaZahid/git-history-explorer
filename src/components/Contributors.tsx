@@ -28,18 +28,41 @@ function hashString(value: string): number {
   return hash;
 }
 
-function ContributorAvatar({ person }: { person: ContributorStat }) {
-  const seed = encodeURIComponent(person.email?.trim() || person.name);
-  const dicebearUrl = `https://api.dicebear.com/7.x/bottts/svg?seed=${seed}`;
-  const [src, setSrc] = useState<string>(person.avatarUrl || dicebearUrl);
-  const [exhausted, setExhausted] = useState(false);
+export function ContributorAvatar({
+  person,
+  sizeClass = "w-7 h-7",
+}: {
+  person: Pick<ContributorStat, "name" | "email" | "githubUsername" | "avatarUrl">;
+  sizeClass?: string;
+}) {
+  const identiconUrl = `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(
+    person.name
+  )}`;
+  const candidates: string[] = [];
+  if (person.avatarUrl) {
+    candidates.push(person.avatarUrl);
+  }
+  if (person.githubUsername) {
+    const githubPng = `https://github.com/${encodeURIComponent(
+      person.githubUsername
+    )}.png?size=64`;
+    if (!candidates.includes(githubPng)) {
+      candidates.push(githubPng);
+    }
+  }
+  if (!candidates.includes(identiconUrl)) {
+    candidates.push(identiconUrl);
+  }
 
-  if (exhausted) {
+  const [candidateIndex, setCandidateIndex] = useState(0);
+  const currentSrc = candidates[candidateIndex];
+
+  if (!currentSrc) {
     const gradientClass =
       AVATAR_GRADIENTS[hashString(person.email || person.name) % AVATAR_GRADIENTS.length];
     return (
       <span
-        className={`w-7 h-7 rounded-full bg-gradient-to-br ${gradientClass} border flex items-center justify-center text-white shrink-0`}
+        className={`${sizeClass} rounded-full bg-gradient-to-br ${gradientClass} border flex items-center justify-center text-white shrink-0`}
         title={person.name}
       >
         <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
@@ -51,17 +74,13 @@ function ContributorAvatar({ person }: { person: ContributorStat }) {
 
   return (
     <img
-      src={src}
+      src={currentSrc}
       alt={person.name}
       title={person.email ? `${person.name} (${person.email})` : person.name}
       onError={() => {
-        if (src !== dicebearUrl) {
-          setSrc(dicebearUrl);
-        } else {
-          setExhausted(true);
-        }
+        setCandidateIndex((prev) => prev + 1);
       }}
-      className="w-7 h-7 rounded-full object-cover border border-white/20 bg-surface-container shrink-0"
+      className={`${sizeClass} rounded-full object-cover border border-white/20 bg-surface-container shrink-0`}
     />
   );
 }

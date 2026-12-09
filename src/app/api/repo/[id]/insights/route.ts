@@ -70,9 +70,11 @@ export async function GET(
   try {
     const raw = await fs.readFile(insightsCachePath, "utf8");
     const cached = JSON.parse(raw) as InsightsPayload & {
+      insightsVersion?: number;
       repo?: { analyzedAt?: string; totalCommits?: number };
     };
     if (
+      cached.insightsVersion === 2 &&
       cached.repo?.analyzedAt === summary.analyzedAt &&
       cached.repo?.totalCommits === summary.totalCommits
     ) {
@@ -98,7 +100,11 @@ export async function GET(
     void fs
       .mkdir(path.dirname(insightsCachePath), { recursive: true })
       .then(() =>
-        fs.writeFile(insightsCachePath, JSON.stringify(insights), "utf8")
+        fs.writeFile(
+          insightsCachePath,
+          JSON.stringify({ insightsVersion: 2, ...insights }),
+          "utf8"
+        )
       )
       .catch(() => {
         // Ignore cache write errors.

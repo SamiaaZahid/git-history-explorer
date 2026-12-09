@@ -148,7 +148,7 @@ export function AnalyzeView() {
             if (finalKey) {
               saveActiveRepoId(finalKey);
               setCacheId(finalKey);
-              router.push(`/overview?repo=${encodeURIComponent(finalKey)}`);
+              router.replace(`/overview?repo=${encodeURIComponent(finalKey)}`);
             }
             eventSource?.close();
           } else if (data.stage === "error") {

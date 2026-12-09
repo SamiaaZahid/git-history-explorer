@@ -190,6 +190,8 @@ export interface ContributorStat {
   name: string;
   /** Optional contributor email from Git commit metadata. */
   email?: string;
+  /** Resolved GitHub username derived from Git author metadata when available. */
+  githubUsername?: string;
   /** Deterministic profile avatar URL derived from Git/GitHub metadata. */
   avatarUrl?: string;
   /** Short initials for avatar badge. */

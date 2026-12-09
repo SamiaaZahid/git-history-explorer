@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Suspense, useEffect, useState } from "react";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CommitCatWidget } from "@/components/CommitCatWidget";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { GuidedTour } from "@/components/GuidedTour";
 import { Sidebar } from "@/components/Sidebar";
 import type { Module, RepoSummary } from "@/lib/types";
@@ -139,7 +140,9 @@ function WorkspaceShell({ children }: { children: ReactNode }) {
       />
 
       <div className="relative z-10 flex-1 flex flex-col min-w-0 min-h-screen">
-        {children}
+        <ErrorBoundary fallbackTitle="Workspace view failed to render">
+          {children}
+        </ErrorBoundary>
       </div>
 
       <CommandPalette
