@@ -188,6 +188,10 @@ export interface AnalysisStep {
 export interface ContributorStat {
   /** Contributor name. */
   name: string;
+  /** Optional contributor email from Git commit metadata. */
+  email?: string;
+  /** Deterministic profile avatar URL derived from Git/GitHub metadata. */
+  avatarUrl?: string;
   /** Short initials for avatar badge. */
   initials: string;
   /** Total commits authored. */

@@ -62,6 +62,41 @@ function formatShortDate(iso?: string): string {
   });
 }
 
+function ProfileAvatar({
+  src,
+  alt,
+  sizeClass = "w-7 h-7",
+}: {
+  src?: string;
+  alt: string;
+  sizeClass?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  if (!src || failed) {
+    return (
+      <span
+        className={`${sizeClass} rounded-full bg-gradient-to-br from-electric-violet/60 to-secondary/50 border border-white/20 flex items-center justify-center text-white shrink-0`}
+        title={alt}
+      >
+        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+          person
+        </span>
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      title={alt}
+      onError={() => setFailed(true)}
+      className={`${sizeClass} rounded-full object-cover border border-white/20 bg-surface-container shrink-0`}
+    />
+  );
+}
+
 function TreeBranch({
   nodes,
   depth = 0,
@@ -486,12 +521,11 @@ export function OverviewView() {
             )}
           </button>
 
-          <span
-            className="w-9 h-9 rounded-full bg-gradient-to-br from-electric-violet to-secondary/80 border border-white/20 flex items-center justify-center font-mono text-label-sm font-semibold text-white"
-            title={summary.owner}
-          >
-            {summary.owner.slice(0, 2).toUpperCase()}
-          </span>
+          <ProfileAvatar
+            src={`https://github.com/${encodeURIComponent(summary.owner)}.png?size=64`}
+            alt={summary.owner}
+            sizeClass="w-9 h-9"
+          />
 
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 font-mono text-[11px] text-emerald-300">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -676,9 +710,14 @@ export function OverviewView() {
                       className="flex items-center justify-between gap-2"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="w-7 h-7 rounded-full bg-gradient-to-br from-electric-violet/70 to-secondary/60 border border-white/15 flex items-center justify-center font-mono text-[11px] text-white shrink-0">
-                          {person.initials}
-                        </span>
+                        <ProfileAvatar
+                          src={
+                            person.avatarUrl ??
+                            `https://github.com/${encodeURIComponent(summary.owner)}.png?size=64`
+                          }
+                          alt={person.name}
+                          sizeClass="w-7 h-7"
+                        />
                         <span className="font-body text-body-sm text-on-surface truncate">
                           {person.name}
                         </span>

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { ModuleAnalysisResult } from "@/lib/modules/analyzer";
 import type {
   Commit,
@@ -37,6 +38,32 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+function resolveContributorAvatarUrl(name: string, email?: string): string | undefined {
+  const cleanEmail = email?.trim() ?? "";
+  if (cleanEmail) {
+    const ghIdMatch = /^(\d+)\+[^@]+@users\.noreply\.github\.com$/i.exec(cleanEmail);
+    if (ghIdMatch) {
+      return `https://avatars.githubusercontent.com/u/${ghIdMatch[1]}?s=64&v=4`;
+    }
+    const ghUserMatch = /^([^@+]+)@users\.noreply\.github\.com$/i.exec(cleanEmail);
+    if (ghUserMatch) {
+      return `https://github.com/${encodeURIComponent(ghUserMatch[1])}.png?size=64`;
+    }
+    if (cleanEmail.includes("@")) {
+      const hash = createHash("sha256")
+        .update(cleanEmail.toLowerCase())
+        .digest("hex");
+      return `https://www.gravatar.com/avatar/${hash}?s=64&d=404`;
+    }
+  }
+
+  const cleanName = name.trim();
+  if (/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(cleanName)) {
+    return `https://github.com/${encodeURIComponent(cleanName)}.png?size=64`;
+  }
+  return undefined;
+}
+
 /**
  * Computes grounded repository insights strictly from real Commit[] and ModuleAnalysisResult.
  */
@@ -50,6 +77,7 @@ export function computeRepoInsights(
     string,
     {
       name: string;
+      email?: string;
       commits: number;
       additions: number;
       deletions: number;
@@ -60,11 +88,15 @@ export function computeRepoInsights(
   for (const c of commits) {
     const existing = contribMap.get(c.author) ?? {
       name: c.author,
+      email: c.email,
       commits: 0,
       additions: 0,
       deletions: 0,
       moduleCounts: new Map<string, number>(),
     };
+    if (!existing.email && c.email) {
+      existing.email = c.email;
+    }
     existing.commits += 1;
     existing.additions += c.insertions;
     existing.deletions += c.deletions;
@@ -89,6 +121,8 @@ export function computeRepoInsights(
       }
       return {
         name: item.name,
+        email: item.email,
+        avatarUrl: resolveContributorAvatarUrl(item.name, item.email),
         initials: getInitials(item.name),
         commits: item.commits,
         additions: item.additions,

@@ -224,18 +224,6 @@ export function AnalyzeView() {
             Git History Explorer
           </span>
         </Link>
-
-        {cacheId && (
-          <button
-            type="button"
-            onClick={() =>
-              router.push(`/overview?repo=${encodeURIComponent(cacheId)}`)
-            }
-            className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change"
-          >
-            Start Here
-          </button>
-        )}
       </header>
 
       {/* Main Loading / Error Container */}
@@ -389,19 +377,11 @@ export function AnalyzeView() {
                 </div>
 
                 {cacheId && (
-                  <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-                    <Link
-                      href={`/explorer?id=${encodeURIComponent(cacheId)}`}
-                      className="px-4 py-2 rounded-md bg-surface-container border border-outline-variant font-label text-label-lg text-on-surface hover:border-electric-violet transition-colors duration-state-change"
-                    >
-                      Go to History
-                    </Link>
-                    <Link
-                      href={`/overview?id=${encodeURIComponent(cacheId)}`}
-                      className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change"
-                    >
-                      Start Here (Overview)
-                    </Link>
+                  <div className="flex items-center justify-end gap-2 pt-2 font-mono text-mono-sm text-secondary">
+                    <span className="material-symbols-outlined text-title-sm animate-spin" aria-hidden="true">
+                      progress_activity
+                    </span>
+                    <span>Opening Repository Dashboard...</span>
                   </div>
                 )}
               </GlassPanel>

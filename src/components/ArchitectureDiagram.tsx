@@ -50,8 +50,15 @@ export function ArchitectureDiagram({
     null
   );
 
-  const { nodes, edges, brokenBySource, svgWidth, svgHeight, brokenNodes } =
-    useMemo(() => {
+  const {
+    nodes,
+    edges,
+    brokenBySource,
+    svgWidth,
+    svgHeight,
+    brokenNodes,
+    columnHeaders,
+  } = useMemo(() => {
       const sorted = [...modules].sort(
         (a, b) => b.fileCount + b.commitCount - (a.fileCount + a.commitCount)
       );
@@ -74,14 +81,57 @@ export function ArchitectureDiagram({
       }
 
       const activeLayers = LAYER_ORDER.filter((l) => byLayer[l].length > 0);
+
+      // If all detected modules fall into a single layer, distribute them across
+      // 3 flow columns based on dependency direction (callers -> core -> targets)
+      // so the diagram always renders an interconnected left-to-right flow.
+      let columnGroups: Array<{ label: string; items: Module[] }> = [];
+      if (activeLayers.length >= 2) {
+        columnGroups = activeLayers.map((l) => ({
+          label: LAYER_LABELS[l].toUpperCase(),
+          items: byLayer[l],
+        }));
+      } else {
+        const flat = sorted.slice(0, 12);
+        const outDegree = new Map<string, number>();
+        const inDegree = new Map<string, number>();
+        for (const dep of dependencies) {
+          outDegree.set(dep.sourceId, (outDegree.get(dep.sourceId) ?? 0) + 1);
+          inDegree.set(dep.targetId, (inDegree.get(dep.targetId) ?? 0) + 1);
+        }
+        const col0: Module[] = [];
+        const col1: Module[] = [];
+        const col2: Module[] = [];
+        flat.forEach((mod, idx) => {
+          const outC = outDegree.get(mod.id) ?? 0;
+          const inC = inDegree.get(mod.id) ?? 0;
+          if (outC > inC && col0.length < 4) {
+            col0.push(mod);
+          } else if (inC > outC && col2.length < 4) {
+            col2.push(mod);
+          } else if (col1.length < 4) {
+            col1.push(mod);
+          } else if (idx % 2 === 0 && col0.length < 4) {
+            col0.push(mod);
+          } else if (col2.length < 4) {
+            col2.push(mod);
+          }
+        });
+        columnGroups = [
+          { label: "ENTRY & CALLERS", items: col0 },
+          { label: "CORE MODULES", items: col1 },
+          { label: "SHARED & INFRA", items: col2 },
+        ].filter((g) => g.items.length > 0);
+      }
+
       const visibleBroken = brokenEdges.slice(0, 4);
       const maxRows = Math.max(
         1,
         visibleBroken.length,
-        ...activeLayers.map((l) => byLayer[l].length)
+        ...columnGroups.map((g) => g.items.length)
       );
       const hasBrokenColumn = visibleBroken.length > 0;
-      const totalColumns = activeLayers.length + (hasBrokenColumn ? 1 : 0);
+      const totalColumns = columnGroups.length + (hasBrokenColumn ? 1 : 0);
 
       const colGap = 248;
       const rowGap = 92;
@@ -99,8 +149,8 @@ export function ArchitectureDiagram({
       const positioned: PositionedNode[] = [];
       const nodeById = new Map<string, PositionedNode>();
 
-      activeLayers.forEach((layer, colIdx) => {
-        const list = byLayer[layer];
+      columnGroups.forEach((group, colIdx) => {
+        const list = group.items;
         const totalColHeight =
           list.length * NODE_HEIGHT + (list.length - 1) * (rowGap - NODE_HEIGHT);
         const startY =
@@ -120,8 +170,7 @@ export function ArchitectureDiagram({
         });
       });
 
-      const brokenColX =
-        padX + activeLayers.length * colGap;
+      const brokenColX = padX + columnGroups.length * colGap;
       const brokenColTotalHeight =
         visibleBroken.length * NODE_HEIGHT +
         Math.max(0, visibleBroken.length - 1) * (rowGap - NODE_HEIGHT);
@@ -148,6 +197,10 @@ export function ArchitectureDiagram({
         svgWidth: width,
         svgHeight: height,
         brokenNodes: positionedBroken,
+        columnHeaders: columnGroups.map((g, idx) => ({
+          label: g.label,
+          x: padX + idx * colGap,
+        })),
       };
     }, [modules, dependencies, brokenEdges]);
 
@@ -158,13 +211,6 @@ export function ArchitectureDiagram({
   }, [nodes]);
 
   const selectedNode = selectedId ? nodeMap.get(selectedId) ?? null : null;
-  const activeLayers = useMemo(
-    () =>
-      LAYER_ORDER.filter((layer) =>
-        nodes.some((n) => n.module.layer === layer)
-      ),
-    [nodes]
-  );
 
   const handleZoomIn = () => setZoom((z) => Math.min(2, Number((z + 0.15).toFixed(2))));
   const handleZoomOut = () => setZoom((z) => Math.max(0.6, Number((z - 0.15).toFixed(2))));
@@ -319,17 +365,17 @@ export function ArchitectureDiagram({
               </defs>
 
               {/* Layer column headers */}
-              {activeLayers.map((layer, idx) => (
+              {columnHeaders.map((col) => (
                 <text
-                  key={layer}
-                  x={32 + idx * 248 + NODE_WIDTH / 2}
+                  key={col.label}
+                  x={col.x + NODE_WIDTH / 2}
                   y={26}
                   textAnchor="middle"
                   fill="#94A3B8"
                   fontSize="11"
                   fontFamily="monospace"
                 >
-                  {LAYER_LABELS[layer].toUpperCase()}
+                  {col.label}
                 </text>
               ))}
               {brokenNodes.length > 0 && (
