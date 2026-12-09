@@ -222,8 +222,21 @@ export function ArchitectureDiagram({
   const handleExportSvg = () => {
     const svg = svgRef.current;
     if (!svg) return;
+    const cloned = svg.cloneNode(true) as SVGSVGElement;
+    cloned.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    cloned.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+    cloned.setAttribute("viewBox", `0 0 ${svgWidth} ${svgHeight}`);
+    cloned.setAttribute("width", String(svgWidth * 2));
+    cloned.setAttribute("height", String(svgHeight * 2));
+    cloned.setAttribute("style", "background: transparent;");
+
+    const styleEl = document.createElementNS("http://www.w3.org/2000/svg", "style");
+    styleEl.textContent =
+      "text { font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }";
+    cloned.insertBefore(styleEl, cloned.firstChild);
+
     const serializer = new XMLSerializer();
-    const source = serializer.serializeToString(svg);
+    const source = `<?xml version="1.0" encoding="UTF-8"?>\n${serializer.serializeToString(cloned)}`;
     const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -362,6 +375,18 @@ export function ArchitectureDiagram({
                 >
                   <path d="M 0 1 L 10 5 L 0 9 z" fill="#F59E0B" />
                 </marker>
+                <linearGradient id="node-card-grad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="rgba(255,255,255,0.08)" />
+                  <stop offset="100%" stopColor="rgba(139,92,246,0.08)" />
+                </linearGradient>
+                <linearGradient id="node-card-selected" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="rgba(139,92,246,0.32)" />
+                  <stop offset="100%" stopColor="rgba(34,211,238,0.18)" />
+                </linearGradient>
+                <linearGradient id="node-card-broken" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="rgba(245,158,11,0.18)" />
+                  <stop offset="100%" stopColor="rgba(239,68,68,0.12)" />
+                </linearGradient>
               </defs>
 
               {/* Layer column headers */}
@@ -410,16 +435,46 @@ export function ArchitectureDiagram({
                 const cx1 = sameCol ? x1 + 48 : (x1 + x2) / 2;
                 const cx2 = sameCol ? x2 - 48 : (x1 + x2) / 2;
 
+                const midX = (x1 + x2) / 2;
+                const midY = (y1 + y2) / 2;
+
                 return (
-                  <path
-                    key={edge.id}
-                    d={`M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`}
-                    fill="none"
-                    stroke={isHighlighted ? "#8B5CF6" : "#475569"}
-                    strokeOpacity={isHighlighted ? 0.78 : 0.2}
-                    strokeWidth={Math.min(3.5, 1.4 + edge.importCount * 0.3)}
-                    markerEnd="url(#arch-arrow)"
-                  />
+                  <g key={edge.id}>
+                    <path
+                      d={`M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`}
+                      fill="none"
+                      stroke={isHighlighted ? "#8B5CF6" : "#475569"}
+                      strokeOpacity={isHighlighted ? 0.8 : 0.22}
+                      strokeWidth={Math.min(3.5, 1.5 + edge.importCount * 0.3)}
+                      markerEnd="url(#arch-arrow)"
+                    />
+                    {isHighlighted && (
+                      <g transform={`translate(${midX}, ${midY})`}>
+                        <rect
+                          x="-24"
+                          y="-9"
+                          width="48"
+                          height="16"
+                          rx="4"
+                          fill="#0D1020"
+                          fillOpacity="0.9"
+                          stroke="#8B5CF6"
+                          strokeOpacity="0.45"
+                          strokeWidth="0.8"
+                        />
+                        <text
+                          x="0"
+                          y="2"
+                          textAnchor="middle"
+                          fill="#C4B5FD"
+                          fontSize="9"
+                          fontFamily="monospace"
+                        >
+                          {edge.importCount} imp
+                        </text>
+                      </g>
+                    )}
+                  </g>
                 );
               })}
 
@@ -473,8 +528,8 @@ export function ArchitectureDiagram({
                       rx="10"
                       fill={
                         isSelected
-                          ? "rgba(139, 92, 246, 0.24)"
-                          : "rgba(255, 255, 255, 0.045)"
+                          ? "url(#node-card-selected)"
+                          : "url(#node-card-grad)"
                       }
                       stroke={strokeColor}
                       strokeWidth={isSelected || node.hasBroken ? 1.8 : 1}
@@ -517,7 +572,7 @@ export function ArchitectureDiagram({
                     width={bNode.width}
                     height={bNode.height}
                     rx="10"
-                    fill="rgba(245, 158, 11, 0.1)"
+                    fill="url(#node-card-broken)"
                     stroke="#F59E0B"
                     strokeWidth="1.6"
                     strokeDasharray="5 3"

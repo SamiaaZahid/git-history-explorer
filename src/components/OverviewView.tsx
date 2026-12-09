@@ -62,6 +62,23 @@ function formatShortDate(iso?: string): string {
   });
 }
 
+const AVATAR_GRADIENTS = [
+  "from-violet-600/80 to-indigo-500/80 border-violet-300/40",
+  "from-cyan-600/80 to-teal-500/80 border-cyan-300/40",
+  "from-emerald-600/80 to-green-500/80 border-emerald-300/40",
+  "from-amber-600/80 to-orange-500/80 border-amber-300/40",
+  "from-rose-600/80 to-pink-500/80 border-rose-300/40",
+  "from-blue-600/80 to-sky-500/80 border-blue-300/40",
+];
+
+function hashString(value: string): number {
+  let hash = 0;
+  for (let i = 0; i < value.length; i += 1) {
+    hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
+  }
+  return hash;
+}
+
 function ProfileAvatar({
   src,
   alt,
@@ -74,9 +91,11 @@ function ProfileAvatar({
   const [failed, setFailed] = useState(false);
 
   if (!src || failed) {
+    const gradientClass =
+      AVATAR_GRADIENTS[hashString(alt) % AVATAR_GRADIENTS.length];
     return (
       <span
-        className={`${sizeClass} rounded-full bg-gradient-to-br from-electric-violet/60 to-secondary/50 border border-white/20 flex items-center justify-center text-white shrink-0`}
+        className={`${sizeClass} rounded-full bg-gradient-to-br ${gradientClass} border flex items-center justify-center text-white shrink-0`}
         title={alt}
       >
         <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
@@ -711,10 +730,7 @@ export function OverviewView() {
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <ProfileAvatar
-                          src={
-                            person.avatarUrl ??
-                            `https://github.com/${encodeURIComponent(summary.owner)}.png?size=64`
-                          }
+                          src={person.avatarUrl}
                           alt={person.name}
                           sizeClass="w-7 h-7"
                         />
