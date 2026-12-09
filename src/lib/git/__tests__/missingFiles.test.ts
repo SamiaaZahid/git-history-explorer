@@ -113,8 +113,12 @@ describe("detectMissingFiles (deterministic Git & AST/import analysis)", () => {
     expect(missingStdPaths).toContain("LICENSE");
     expect(missingStdPaths).not.toContain("README.md");
 
-    // 4. Tracked file & folder counts
+    // 4. Tracked file, folder counts, and hierarchical tree
     expect(report.totalTrackedFiles).toBe(2);
     expect(report.totalFolders).toBeGreaterThanOrEqual(1);
+    expect(report.tree).toBeDefined();
+    const srcNode = report.tree?.find((n) => n.name === "src" && n.type === "dir");
+    expect(srcNode).toBeDefined();
+    expect(srcNode?.children?.some((c) => c.name === "index.ts" && c.type === "file")).toBe(true);
   }, 15_000);
 });

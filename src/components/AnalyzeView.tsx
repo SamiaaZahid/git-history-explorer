@@ -148,6 +148,7 @@ export function AnalyzeView() {
             if (finalKey) {
               saveActiveRepoId(finalKey);
               setCacheId(finalKey);
+              router.replace(`/overview?repo=${encodeURIComponent(finalKey)}`);
             }
             eventSource?.close();
           } else if (data.stage === "error") {
@@ -228,7 +229,7 @@ export function AnalyzeView() {
           <button
             type="button"
             onClick={() =>
-              router.push(`/overview?id=${encodeURIComponent(cacheId)}`)
+              router.push(`/overview?repo=${encodeURIComponent(cacheId)}`)
             }
             className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-electric-violet transition-colors duration-state-change"
           >

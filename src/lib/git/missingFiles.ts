@@ -5,6 +5,7 @@ import { parseJsTsImports, parsePythonImports } from "@/lib/modules/parsers";
 import type {
   BrokenModuleEdge,
   Commit,
+  FileTreeNode,
   MissingFileItem,
   MissingFilesReport,
   Module,
@@ -197,6 +198,66 @@ function checkMissingStandardFiles(headFiles: Set<string>): MissingFileItem[] {
   }
 
   return missing;
+}
+
+function buildFileTree(headFiles: Set<string>, maxDepth = 3): FileTreeNode[] {
+  interface MutableNode {
+    name: string;
+    path: string;
+    type: "dir" | "file";
+    childrenMap?: Map<string, MutableNode>;
+  }
+
+  const root = new Map<string, MutableNode>();
+
+  for (const filepath of headFiles) {
+    const parts = filepath.split("/").filter(Boolean);
+    if (parts.length === 0) continue;
+
+    let currentMap = root;
+    for (let i = 0; i < Math.min(parts.length, maxDepth); i += 1) {
+      const part = parts[i];
+      const isLast = i === parts.length - 1;
+      const nodePath = parts.slice(0, i + 1).join("/");
+      const nodeType: "dir" | "file" = isLast ? "file" : "dir";
+
+      let node = currentMap.get(part);
+      if (!node) {
+        node = {
+          name: part,
+          path: nodePath,
+          type: nodeType,
+          childrenMap: nodeType === "dir" ? new Map() : undefined,
+        };
+        currentMap.set(part, node);
+      } else if (nodeType === "dir" && !node.childrenMap) {
+        node.type = "dir";
+        node.childrenMap = new Map();
+      }
+
+      if (node.type === "dir" && node.childrenMap) {
+        currentMap = node.childrenMap;
+      } else {
+        break;
+      }
+    }
+  }
+
+  const finalize = (map: Map<string, MutableNode>): FileTreeNode[] =>
+    Array.from(map.values())
+      .sort((a, b) => {
+        if (a.type !== b.type) return a.type === "dir" ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      })
+      .slice(0, 60)
+      .map((n) => ({
+        name: n.name,
+        path: n.path,
+        type: n.type,
+        children: n.childrenMap ? finalize(n.childrenMap) : undefined,
+      }));
+
+  return finalize(root);
 }
 
 async function detectDeletedFilesFromHistory(
@@ -470,6 +531,8 @@ export async function detectMissingFiles(
     })
   );
 
+  const tree = buildFileTree(headFiles);
+
   return {
     report: {
       deletedFiles,
@@ -479,6 +542,7 @@ export async function detectMissingFiles(
       totalTrackedFiles: headFiles.size,
       totalFolders: folders.size,
       samplePaths,
+      tree,
     },
     brokenEdges,
   };

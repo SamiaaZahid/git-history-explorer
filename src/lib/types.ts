@@ -290,6 +290,18 @@ export interface MissingFileItem {
   reason: string;
 }
 
+/** Hierarchical file/folder node for deterministic tree previews. */
+export interface FileTreeNode {
+  /** Base file or directory name. */
+  name: string;
+  /** Repository-relative path. */
+  path: string;
+  /** Node kind. */
+  type: "dir" | "file";
+  /** Child nodes when type is "dir". */
+  children?: FileTreeNode[];
+}
+
 /** Aggregated deterministic missing-files and file-structure report. */
 export interface MissingFilesReport {
   /** Files present in previous Git commits but absent from HEAD. */
@@ -306,6 +318,8 @@ export interface MissingFilesReport {
   totalFolders: number;
   /** Compact sample of top-level paths/folders for the File Structure preview. */
   samplePaths: string[];
+  /** Deterministic hierarchical directory tree (depth-capped for fast UI). */
+  tree?: FileTreeNode[];
 }
 
 /** Broken import summary grouped by source module for the Architecture Diagram. */

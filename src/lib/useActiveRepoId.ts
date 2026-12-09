@@ -21,16 +21,29 @@ export function loadActiveRepoId(): string | null {
   }
 }
 
+function normalizeRepoParam(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw
+    .trim()
+    .replace(/^https?:\/\/github\.com\//i, "")
+    .replace(/\.git$/i, "")
+    .replace(/\/+$/, "");
+  if (!trimmed) return null;
+  return trimmed.includes("/") ? trimmed.replace("/", "__") : trimmed;
+}
+
 /**
- * Resolves the active analyzed repository ID from URL (`?id=`), localStorage,
- * or the most recently cached repository via GET /api/repo.
+ * Resolves the active analyzed repository ID from URL (`?repo=` or `?id=`),
+ * localStorage, or the most recently cached repository via GET /api/repo.
  */
 export function useActiveRepoId(): {
   repoId: string | null;
   resolving: boolean;
 } {
   const searchParams = useSearchParams();
-  const paramId = searchParams.get("id");
+  const paramId = normalizeRepoParam(
+    searchParams.get("repo") ?? searchParams.get("id")
+  );
   const [repoId, setRepoId] = useState<string | null>(paramId);
   const [resolving, setResolving] = useState<boolean>(!paramId);
 
