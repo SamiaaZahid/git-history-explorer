@@ -282,12 +282,27 @@ export async function buildCommitGraph(
 
   for (let laneIndex = 0; laneIndex < branchSpecs.length; laneIndex += 1) {
     const spec = branchSpecs[laneIndex];
-    const logEntries = await git.log({
-      fs,
-      dir: repoDir,
-      ref: spec.ref,
-      depth: enforceLimits ? MAX_COMMITS_PER_BRANCH + 1 : undefined,
-    });
+    let logEntries: Awaited<ReturnType<typeof git.log>> = [];
+    try {
+      logEntries = await git.log({
+        fs,
+        dir: repoDir,
+        ref: spec.ref,
+        depth: enforceLimits ? MAX_COMMITS_PER_BRANCH + 1 : undefined,
+      });
+    } catch {
+      // Fallback to HEAD if a secondary remote ref is unavailable in a shallow clone.
+      if (spec.isDefault) {
+        logEntries = await git.log({
+          fs,
+          dir: repoDir,
+          ref: "HEAD",
+          depth: enforceLimits ? MAX_COMMITS_PER_BRANCH + 1 : undefined,
+        });
+      } else {
+        continue;
+      }
+    }
 
     if (enforceLimits) {
       assertCommitLimit(spec.name, logEntries.length, MAX_COMMITS_PER_BRANCH);
@@ -311,6 +326,24 @@ export async function buildCommitGraph(
       if (!rawCommitEntries.has(entry.oid)) {
         rawCommitEntries.set(entry.oid, entry);
       }
+    }
+  }
+
+  // Defensive fallback: if branch refs yielded 0 commits, read directly from HEAD.
+  if (rawCommitEntries.size === 0) {
+    try {
+      const headEntries = await git.log({
+        fs,
+        dir: repoDir,
+        ref: "HEAD",
+        depth: enforceLimits ? MAX_COMMITS_PER_BRANCH : undefined,
+      });
+      for (const entry of headEntries) {
+        rawCommitEntries.set(entry.oid, entry);
+        commitBranches.set(entry.oid, [defaultBranch ?? "HEAD"]);
+      }
+    } catch {
+      // Truly empty repository.
     }
   }
 

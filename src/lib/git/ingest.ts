@@ -258,12 +258,13 @@ export async function ingestRepository(
     );
   } catch (err) {
     const classified = classifyGitError(err);
-    // If offline or rate-limited but we already have a cached manifest for this URL, serve it.
+    // If offline or rate-limited but we already have a non-empty cached manifest for this URL, serve it.
     if (
       (classified.code === "NETWORK_ERROR" ||
         classified.code === "RATE_LIMITED") &&
       existingCache &&
-      existingCache.url === parsed.canonicalUrl
+      existingCache.url === parsed.canonicalUrl &&
+      existingCache.commits.length > 0
     ) {
       onProgress({
         stage: "reading commits",
@@ -296,11 +297,12 @@ export async function ingestRepository(
     remoteHeadSha = remoteRefs[0].oid;
   }
 
-  // Return cached manifest if URL and head SHA match.
+  // Return cached manifest if URL and head SHA match and commits are populated.
   if (
     existingCache &&
     existingCache.url === parsed.canonicalUrl &&
-    existingCache.headSha === remoteHeadSha
+    existingCache.headSha === remoteHeadSha &&
+    existingCache.commits.length > 0
   ) {
     onProgress({
       stage: "reading commits",
@@ -372,6 +374,10 @@ export async function ingestRepository(
       defaultBranch: defaultBranchName,
       enforceLimits: true,
     });
+
+    if (commits.length === 0) {
+      throw RepoErrors.emptyRepo(parsed.fullName);
+    }
 
     const authors = new Set<string>(commits.map((c) => c.author));
 

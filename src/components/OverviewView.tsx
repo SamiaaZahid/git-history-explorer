@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArchitectureDiagram } from "@/components/ArchitectureDiagram";
+import { Contributors } from "@/components/Contributors";
 import { GlassPanel } from "@/components/GlassPanel";
 import { triggerAskDrawer } from "@/lib/askDrawerBus";
 import { useActiveRepoId } from "@/lib/useActiveRepoId";
@@ -452,10 +453,6 @@ export function OverviewView() {
   } = data;
 
   const idQuery = `?id=${encodeURIComponent(repoId)}`;
-  const totalContribCommits = Math.max(
-    1,
-    contributors.reduce((sum, c) => sum + c.commits, 0)
-  );
   const treeNodes: FileTreeNode[] =
     missingReport.tree && missingReport.tree.length > 0
       ? missingReport.tree
@@ -701,64 +698,11 @@ export function OverviewView() {
         </GlassPanel>
 
         {/* Card 3: Contributors */}
-        <GlassPanel className="p-4 flex flex-col justify-between gap-3">
-          <div className="flex flex-col gap-2.5 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-title-md text-electric-violet" aria-hidden="true">
-                  group
-                </span>
-                <h2 className="font-title text-title-md text-on-surface">
-                  Contributors
-                </h2>
-              </div>
-              <span className="font-mono text-mono-sm text-secondary">
-                {summary.totalContributors}
-              </span>
-            </div>
-
-            <div className="rounded-md bg-[#07080F]/65 border border-white/[0.06] p-2.5 h-60 overflow-y-auto flex flex-col gap-2.5">
-              {contributors.length > 0 ? (
-                contributors.slice(0, 8).map((person) => {
-                  const pct = Math.round(
-                    (person.commits / totalContribCommits) * 100
-                  );
-                  return (
-                    <div
-                      key={person.name}
-                      className="flex items-center justify-between gap-2"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <ProfileAvatar
-                          src={person.avatarUrl}
-                          alt={person.name}
-                          sizeClass="w-7 h-7"
-                        />
-                        <span className="font-body text-body-sm text-on-surface truncate">
-                          {person.name}
-                        </span>
-                      </div>
-                      <span className="font-mono text-[11px] text-secondary whitespace-nowrap tabular-nums">
-                        {person.commits} commits ({pct}%)
-                      </span>
-                    </div>
-                  );
-                })
-              ) : (
-                <span className="font-body text-body-sm text-on-surface-variant">
-                  No contributor metadata found.
-                </span>
-              )}
-            </div>
-          </div>
-
-          <Link
-            href={`/insights${idQuery}`}
-            className="text-label-sm font-label text-secondary hover:underline inline-flex items-center gap-1"
-          >
-            View all contributor stats →
-          </Link>
-        </GlassPanel>
+        <Contributors
+          repoId={repoId}
+          contributors={contributors}
+          totalContributors={summary.totalContributors}
+        />
 
         {/* Card 4: Commits & Activity */}
         <GlassPanel className="p-4 flex flex-col justify-between gap-3">
@@ -818,6 +762,7 @@ export function OverviewView() {
         modules={modules}
         dependencies={dependencies}
         brokenEdges={brokenEdges}
+        deletedFiles={missingReport.deletedFiles}
       />
     </main>
   );

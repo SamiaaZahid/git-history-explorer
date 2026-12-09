@@ -3,13 +3,19 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { GlassPanel } from "@/components/GlassPanel";
-import type { BrokenModuleEdge, Dependency, Module } from "@/lib/types";
+import type {
+  BrokenModuleEdge,
+  Dependency,
+  MissingFileItem,
+  Module,
+} from "@/lib/types";
 
 interface ArchitectureDiagramProps {
   repoId: string;
   modules: Module[];
   dependencies: Dependency[];
   brokenEdges: BrokenModuleEdge[];
+  deletedFiles?: MissingFileItem[];
 }
 
 interface PositionedNode {
@@ -40,6 +46,7 @@ export function ArchitectureDiagram({
   modules,
   dependencies,
   brokenEdges,
+  deletedFiles = [],
 }: ArchitectureDiagramProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -389,19 +396,30 @@ export function ArchitectureDiagram({
                 </linearGradient>
               </defs>
 
-              {/* Layer column headers */}
+              {/* Subgraph tier containers & headers */}
               {columnHeaders.map((col) => (
-                <text
-                  key={col.label}
-                  x={col.x + NODE_WIDTH / 2}
-                  y={26}
-                  textAnchor="middle"
-                  fill="#94A3B8"
-                  fontSize="11"
-                  fontFamily="monospace"
-                >
-                  {col.label}
-                </text>
+                <g key={col.label}>
+                  <rect
+                    x={col.x - 10}
+                    y={10}
+                    width={NODE_WIDTH + 20}
+                    height={svgHeight - 20}
+                    rx="12"
+                    fill="rgba(255, 255, 255, 0.015)"
+                    stroke="rgba(255, 255, 255, 0.06)"
+                    strokeWidth="1"
+                  />
+                  <text
+                    x={col.x + NODE_WIDTH / 2}
+                    y={28}
+                    textAnchor="middle"
+                    fill="#94A3B8"
+                    fontSize="11"
+                    fontFamily="monospace"
+                  >
+                    {col.label}
+                  </text>
+                </g>
               ))}
               {brokenNodes.length > 0 && (
                 <text
@@ -602,6 +620,21 @@ export function ArchitectureDiagram({
               ))}
             </svg>
           </div>
+          {deletedFiles.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 px-1">
+              <span className="font-mono text-[11px] text-red-300">
+                Deleted from Git ({deletedFiles.length}):
+              </span>
+              {deletedFiles.slice(0, 4).map((df) => (
+                <span
+                  key={df.id}
+                  className="px-2 py-0.5 rounded border border-dashed border-red-400/50 bg-red-500/10 font-mono text-[11px] text-red-200"
+                >
+                  {df.path}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
