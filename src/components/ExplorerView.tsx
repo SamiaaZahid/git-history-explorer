@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { CommitGraph3D } from "@/components/CommitGraph3D";
 import { HelpTooltip } from "@/components/HelpTooltip";
 import { useActiveRepoId } from "@/lib/useActiveRepoId";
@@ -28,6 +29,8 @@ interface ExplainResponse {
  */
 export function ExplorerView() {
   const { repoId, resolving } = useActiveRepoId();
+  const searchParams = useSearchParams();
+  const requestedCommit = searchParams.get("commit")?.trim() ?? "";
   const { animationsEnabled } = useAnimationsEnabled();
   const [viewMode, setViewMode] = useState<"2d" | "3d">("2d");
   const [commits, setCommits] = useState<Commit[]>([]);
@@ -72,7 +75,15 @@ export function ExplorerView() {
         const loadedCommits = data.commits ?? [];
         setCommits(loadedCommits);
         setBranches(data.branches ?? []);
-        setSelectedHash(loadedCommits[0]?.hash ?? "");
+        const matched = requestedCommit
+          ? loadedCommits.find(
+              (c) =>
+                c.hash === requestedCommit ||
+                c.shortHash === requestedCommit ||
+                c.hash.startsWith(requestedCommit)
+            )
+          : undefined;
+        setSelectedHash(matched?.hash ?? loadedCommits[0]?.hash ?? "");
       })
       .catch((err: unknown) => {
         if (!cancelled) {

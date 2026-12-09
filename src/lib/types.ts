@@ -259,3 +259,65 @@ export interface SampleRepo {
   /** Primary language label. */
   language: string;
 }
+
+/** Category of a deterministically detected missing or broken file reference. */
+export type MissingFileCategory =
+  | "deleted_from_git"
+  | "broken_import"
+  | "missing_standard_file";
+
+/** Single missing file, deleted file, or unresolved relative import entry. */
+export interface MissingFileItem {
+  /** Deterministic unique identifier. */
+  id: string;
+  /** Detection category. */
+  category: MissingFileCategory;
+  /** Repository-relative file path (or unresolved target path). */
+  path: string;
+  /** Full 40-char commit hash where the file last existed or was deleted (when applicable). */
+  commitHash?: string;
+  /** Short 7-char commit hash for compact UI display. */
+  shortHash?: string;
+  /** Author name associated with the last known commit. */
+  author?: string;
+  /** ISO 8601 date of the commit. */
+  date?: string;
+  /** Source file that contains the unresolved relative import. */
+  importedFrom?: string;
+  /** Raw import specifier string (e.g. "./missingHelper"). */
+  specifier?: string;
+  /** Factual deterministic explanation of why this entry is flagged. */
+  reason: string;
+}
+
+/** Aggregated deterministic missing-files and file-structure report. */
+export interface MissingFilesReport {
+  /** Files present in previous Git commits but absent from HEAD. */
+  deletedFiles: MissingFileItem[];
+  /** Local relative imports whose target path does not exist in HEAD. */
+  brokenImports: MissingFileItem[];
+  /** Expected standard repository files absent from root (e.g. README.md, .gitignore, LICENSE). */
+  missingStandardFiles: MissingFileItem[];
+  /** Combined ordered list across all categories. */
+  items: MissingFileItem[];
+  /** Total tracked files on the default branch. */
+  totalTrackedFiles: number;
+  /** Total distinct folders on the default branch. */
+  totalFolders: number;
+  /** Compact sample of top-level paths/folders for the File Structure preview. */
+  samplePaths: string[];
+}
+
+/** Broken import summary grouped by source module for the Architecture Diagram. */
+export interface BrokenModuleEdge {
+  /** Source module ID (if mapped) or directory prefix. */
+  sourceId: string;
+  /** Source module display name. */
+  from: string;
+  /** Unresolved import specifier or target path. */
+  specifier: string;
+  /** Number of unresolved references. */
+  count: number;
+  /** Example "sourceFile -> specifier" pairs. */
+  exampleFiles: string[];
+}
